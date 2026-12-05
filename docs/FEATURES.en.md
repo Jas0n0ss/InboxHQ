@@ -1,4 +1,4 @@
-# Cloud-Mail features
+# InboxHQ features
 
 [简体中文](FEATURES.md) · **English**
 
@@ -10,7 +10,7 @@ Grouped by task, with the place in the interface where each feature lives. The i
 - **Multiple domains**: add domains under Settings → Domains (域名) and check the MX, SPF, DKIM and DMARC records with one click.
 - **Mailboxes and aliases**: Settings → Mailboxes & aliases (邮箱与别名). Mail to an alias is delivered to its target mailbox. A mailbox can be shared with the whole team.
 - **Catch-all**: each domain can name one mailbox to receive mail sent to unknown addresses.
-- **Your own mailbox only**: the sidebar shows the signed-in address under the `Cloud-Mail` title, and the mail list shows only that mailbox.
+- **Your own mailbox only**: the sidebar shows the signed-in address under the `InboxHQ` title, and the mail list shows only that mailbox.
 - **API keys**: Settings → API Key, for scripts and other programs that call `/api`.
 
 ## Reading mail

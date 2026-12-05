@@ -1,4 +1,4 @@
-# Cloud-Mail AI 设计
+# InboxHQ AI 设计
 
 **简体中文** · [English](AI.en.md)
 

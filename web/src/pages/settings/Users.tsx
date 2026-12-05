@@ -72,7 +72,7 @@ function RegistrationSettings() {
           </Row>
           <div className="hairline-t flex gap-2.5 px-4 py-3 text-[12.5px] leading-5 text-fg-2">
             <Info size={14} className="mt-0.5 shrink-0 text-fg-3" />
-            <div>新注册的地址要能收信，Cloudflare Email Routing 里需要把这些地址（或该域名的 catch-all）路由到 Cloud-Mail Worker。</div>
+            <div>新注册的地址要能收信，Cloudflare Email Routing 里需要把这些地址（或该域名的 catch-all）路由到 InboxHQ Worker。</div>
           </div>
         </>
       )}

@@ -58,7 +58,7 @@ export default function Sidebar({ route }: { route: string[] }) {
 
   return (
     <aside className="glass hairline-r flex h-full w-[248px] flex-col pt-3">
-      {/* 品牌 + 当前登录账号（位于 Cloud-Mail 正下方） */}
+      {/* 品牌 + 当前登录账号（位于 InboxHQ 正下方） */}
       <div className="px-3">
         <Menu
           width={232}

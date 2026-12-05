@@ -1,8 +1,8 @@
-# Cloud-Mail deployment guide
+# InboxHQ deployment guide
 
 [简体中文](DEPLOY.md) · **English**
 
-Cloud-Mail runs on one Cloudflare Worker: Hono serves the `/api/*` endpoints, Workers Assets hosts the React frontend, and the `email()` handler receives mail from Email Routing. Metadata is stored in D1; raw `.eml` files, attachments and drive files are stored in R2; mail is sent through Resend.
+InboxHQ runs on one Cloudflare Worker: Hono serves the `/api/*` endpoints, Workers Assets hosts the React frontend, and the `email()` handler receives mail from Email Routing. Metadata is stored in D1; raw `.eml` files, attachments and drive files are stored in R2; mail is sent through Resend.
 
 The guide runs in this order: quick start, deployment, configuration, sending mail, AI and settings, then the API. The web interface is in Chinese, so menu paths give the Chinese label in parentheses.
 
@@ -10,8 +10,8 @@ This project's presets:
 
 | Item | Value |
 | --- | --- |
-| Project directory | `cloud-mail` |
-| Workspace name / default sender name | `Cloud-Mail` |
+| Project directory | `inboxhq` |
+| Workspace name / default sender name | `InboxHQ` |
 | Mail domain | `msfts.org` |
 | URL | `https://mail.msfts.org` (Workers custom domain; the workers.dev address is turned off) |
 | D1 database | `cloud-mail-db` |
@@ -23,7 +23,7 @@ This project's presets:
 ```mermaid
 flowchart LR
     S[External sender] -->|SMTP| ER[Cloudflare Email Routing]
-    ER -->|email event| W[Worker: cloud-mail]
+    ER -->|email event| W[Worker: inboxhq]
     U[Browser] -->|HTTPS| W
     W -->|/api/*| H[Hono API]
     W -->|all other paths| A[Workers Assets<br/>React SPA]
@@ -86,7 +86,7 @@ npx wrangler dev --port 8787 --var SEND_PROVIDER:log
 ### Directory layout
 
 ```text
-cloud-mail/
+inboxhq/
 ├── wrangler.toml            # Worker, D1, R2 and Assets config
 ├── .env.example             # environment variables (copy to .dev.vars locally)
 ├── migrations/0001_init.sql # D1 schema and indexes
@@ -189,7 +189,7 @@ routes = [
 ### 2.6 Set up Email Routing (receiving)
 
 1. Cloudflare dashboard → select `msfts.org` → **Email** → **Email Routing** → enable it. Cloudflare offers to add the MX and SPF records; let it add them.
-2. **Routing rules** → **Catch-all address** → set Action to **Send to a Worker** → choose `cloud-mail` → enable.
+2. **Routing rules** → **Catch-all address** → set Action to **Send to a Worker** → choose `inboxhq` → enable.
 3. To receive only some addresses, leave catch-all off and create a **Send to a Worker** rule for each address (such as `admin@msfts.org`).
 
 What happens to incoming mail:
@@ -207,7 +207,7 @@ The repository has two workflows:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `.github/workflows/deploy.yml` | Push to `main` (not when only `gateway/`, `docs/` or `*.md` change), or run by hand from the Actions page | Type-check, build the frontend, run D1 remote migrations, `wrangler deploy` |
-| `.github/workflows/gateway-image.yml` | Changes under `gateway/`, or a pushed `gateway-v*` tag | Build the gateway image and push it to `ghcr.io/<owner>/cloud-mail-gateway` |
+| `.github/workflows/gateway-image.yml` | Changes under `gateway/`, or a pushed `gateway-v*` tag | Build the gateway image and push it to `ghcr.io/<owner>/inboxhq-gateway` |
 
 The deploy workflow needs a Cloudflare API token. In the Cloudflare dashboard go to My Profile → API Tokens → Create Token, pick the "Edit Cloudflare Workers" template, and add one more permission:
 
@@ -223,9 +223,9 @@ Without the token, the workflow only type-checks and builds, and skips the deplo
 
 | Variable | Type | Default | Description |
 | --- | --- | --- | --- |
-| `APP_NAME` | var | `Cloud-Mail` | Name shown in the sidebar and on the login page |
+| `APP_NAME` | var | `InboxHQ` | Name shown in the sidebar and on the login page |
 | `MAIL_DOMAINS` | var | `msfts.org` | Domains written on startup, comma-separated |
-| `DEFAULT_FROM_NAME` | var | `Cloud-Mail` | Sender name when a mailbox has no display name |
+| `DEFAULT_FROM_NAME` | var | `InboxHQ` | Sender name when a mailbox has no display name |
 | `ADMIN_EMAIL` | var | `admin@msfts.org` | Initial admin address |
 | `ADMIN_PASSWORD` | secret | — | Initial admin password |
 | `JWT_SECRET` | secret | — | JWT signing key, at least 16 characters, 32 or more recommended |
@@ -247,7 +247,7 @@ Without the token, the workflow only type-checks and builds, and skips the deplo
 
 - Public sign-up is off by default: the login page only asks for email and password, and `/api/auth/register` returns `403`.
 - An admin can turn on the switch under Settings → Users → Public sign-up (设置 → 用户 → 公开注册) and choose the domains people may register on. The login page then shows a sign-up link (注册), and visitors create a member account with a mailbox of the same name. System addresses such as admin, postmaster and noreply cannot be registered, nor can addresses already in use. Passwords need at least 8 characters, and each IP can register at most 5 times an hour.
-- A newly registered address only receives mail once Email Routing sends it (or the domain's catch-all) to the `cloud-mail` Worker; see section 2.6.
+- A newly registered address only receives mail once Email Routing sends it (or the domain's catch-all) to the `inboxhq` Worker; see section 2.6.
 - Other ways to get an account: created from `ADMIN_EMAIL` on first start, `scripts/init-admin.mjs`, or created by an admin under Settings → Users (设置 → 用户).
 - Changing a password, disabling an account or changing a role revokes that user's existing JWTs at once (`token_version` is incremented).
 
@@ -491,7 +491,7 @@ A Worker can only handle HTTP requests; it cannot listen on IMAP (993) or SMTP (
 ```mermaid
 flowchart LR
     Client[Outlook / iPhone Mail / Gmail app] -->|"IMAP 993 · SMTP 465/587"| GW[gateway<br/>Node.js]
-    GW -->|"HTTPS /api/sync/*<br/>X-API-Key"| W[Cloud-Mail Worker]
+    GW -->|"HTTPS /api/sync/*<br/>X-API-Key"| W[InboxHQ Worker]
     W --> D1[(D1)]
     W --> R2[(R2)]
     W --> Resend[Resend]
@@ -526,18 +526,18 @@ sudo firewall-cmd --permanent --add-port={993,465,587}/tcp && sudo firewall-cmd 
 
 #### Step 2: Get the compose files
 
-GitHub Actions builds the gateway image and publishes it as `ghcr.io/jas0n0ss/cloud-mail-gateway` (`linux/amd64` and `linux/arm64`), so the server needs neither Node nor a local build. You only need two files from `gateway/`:
+GitHub Actions builds the gateway image and publishes it as `ghcr.io/jas0n0ss/inboxhq-gateway` (`linux/amd64` and `linux/arm64`), so the server needs neither Node nor a local build. You only need two files from `gateway/`:
 
 ```bash
-mkdir -p ~/cloud-mail-gateway && cd ~/cloud-mail-gateway
-git clone --depth 1 https://github.com/Jas0n0ss/cloud-mail.git /tmp/cloud-mail
-cp /tmp/cloud-mail/gateway/docker-compose.yml /tmp/cloud-mail/gateway/.env.example . && rm -rf /tmp/cloud-mail
+mkdir -p ~/inboxhq-gateway && cd ~/inboxhq-gateway
+git clone --depth 1 https://github.com/Jas0n0ss/cloud-mail.git /tmp/inboxhq
+cp /tmp/inboxhq/gateway/docker-compose.yml /tmp/inboxhq/gateway/.env.example . && rm -rf /tmp/inboxhq
 cp .env.example .env
 ```
 
-If you already cloned the whole repository, work in `cloud-mail/gateway` instead.
+If you already cloned the whole repository, work in `inboxhq/gateway` instead.
 
-> The repository is private, and so is the image by default. Sign in on the server before pulling: `echo <GitHub token> | docker login ghcr.io -u <GitHub user name> --password-stdin`. The token only needs `read:packages`. To let others pull without signing in, go to your GitHub profile → Packages → cloud-mail-gateway → Package settings and set the visibility to Public.
+> The repository is private, and so is the image by default. Sign in on the server before pulling: `echo <GitHub token> | docker login ghcr.io -u <GitHub user name> --password-stdin`. The token only needs `read:packages`. To let others pull without signing in, go to your GitHub profile → Packages → inboxhq-gateway → Package settings and set the visibility to Public.
 
 #### Step 3: Create a Cloudflare API token
 
@@ -571,10 +571,10 @@ unset T Z
 | Variable | Example | Description |
 | --- | --- | --- |
 | `MAIL_HOST` | `imap.msfts.org` | Gateway host name, also the certificate's domain |
-| `CLOUD_MAIL_URL` | `https://mail.msfts.org` | Cloud-Mail web URL |
+| `INBOXHQ_URL` | `https://mail.msfts.org` | InboxHQ web URL |
 | `CF_API_TOKEN` | | The token from step 3 |
 | `ACME_EMAIL` | optional | Let's Encrypt account email, for expiry notices |
-| `GATEWAY_IMAGE` | optional | Image or version to use; defaults to `ghcr.io/jas0n0ss/cloud-mail-gateway:latest` |
+| `GATEWAY_IMAGE` | optional | Image or version to use; defaults to `ghcr.io/jas0n0ss/inboxhq-gateway:latest` |
 
 `.env` holds the token, so restrict its permissions:
 
@@ -587,11 +587,11 @@ docker compose logs -f
 The first start takes about a minute: certbot requests the certificate, and the gateway starts listening once the certificate appears. Success looks like these lines, in this order:
 
 ```text
-cloud-mail-gateway  | [gateway] waiting for certificate /certs/fullchain.pem ...
-cloud-mail-certbot  | [certbot] certificate published for imap.msfts.org
-cloud-mail-gateway  | [imap] listening on 0.0.0.0:1993 (TLS)
-cloud-mail-gateway  | [smtp] listening on 0.0.0.0:1465 (TLS)
-cloud-mail-gateway  | [smtp] listening on 0.0.0.0:1587 (STARTTLS)
+inboxhq-gateway  | [gateway] waiting for certificate /certs/fullchain.pem ...
+inboxhq-certbot  | [certbot] certificate published for imap.msfts.org
+inboxhq-gateway  | [imap] listening on 0.0.0.0:1993 (TLS)
+inboxhq-gateway  | [smtp] listening on 0.0.0.0:1465 (TLS)
+inboxhq-gateway  | [smtp] listening on 0.0.0.0:1587 (STARTTLS)
 ```
 
 The container runs as a non-root user and cannot listen on ports below 1024, so it uses 1993 / 1465 / 1587 inside and compose maps them to 993 / 465 / 587 on the host. Clients still connect to 993, 465 and 587.
@@ -630,7 +630,7 @@ docker compose --profile autoupdate up -d
 
 With a private image, watchtower needs the sign-in from the host's `~/.docker/config.json`, so either mount that file into the container or make the image public.
 
-**Image tags.** `latest` follows the main branch, and every build also gets `sha-xxxxxxx`. Pushing a git tag like `gateway-v1.2.3` produces `1.2.3` and `1.2`. To pin a version, set `GATEWAY_IMAGE=ghcr.io/jas0n0ss/cloud-mail-gateway:1.2` in `.env`.
+**Image tags.** `latest` follows the main branch, and every build also gets `sha-xxxxxxx`. Pushing a git tag like `gateway-v1.2.3` produces `1.2.3` and `1.2`. To pin a version, set `GATEWAY_IMAGE=ghcr.io/jas0n0ss/inboxhq-gateway:1.2` in `.env`.
 
 **Using certificates already on the host.** If certbot already manages certificates on the host, you can skip the certbot container: run `sudo ./sync-cert.sh` to copy the certificate to `./certs`, then create `docker-compose.override.yml`:
 
@@ -647,8 +647,8 @@ and register `sync-cert.sh` as a deploy hook for the host's certbot:
 
 ```bash
 printf '#!/bin/sh\nexec %s/sync-cert.sh\n' "$(pwd)" \
-  | sudo tee /etc/letsencrypt/renewal-hooks/deploy/cloud-mail-gateway.sh >/dev/null
-sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/cloud-mail-gateway.sh
+  | sudo tee /etc/letsencrypt/renewal-hooks/deploy/inboxhq-gateway.sh >/dev/null
+sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/inboxhq-gateway.sh
 ```
 
 #### Step 6: Worker configuration
@@ -718,14 +718,14 @@ docker compose logs -f --tail 100                # logs
 docker compose logs --tail 50 gateway | grep auth   # sign-in records
 docker compose pull && docker compose up -d      # update the gateway image
 docker compose restart gateway                   # restart (also clears sign-in lockouts)
-docker build -t cloud-mail-gateway . && GATEWAY_IMAGE=cloud-mail-gateway docker compose up -d   # build from local code
+docker build -t inboxhq-gateway . && GATEWAY_IMAGE=inboxhq-gateway docker compose up -d   # build from local code
 ```
 
 ### 7.4 Gateway environment variables
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `CLOUD_MAIL_URL` | `http://localhost:8787` | Worker URL |
+| `INBOXHQ_URL` | `http://localhost:8787` | Worker URL |
 | `TLS_CERT` / `TLS_KEY` | none | Certificate and key paths; without them the ports run in plain text, for local development only |
 | `IMAP_PORT` | 993 (1143 without a certificate) | IMAP with implicit TLS |
 | `SMTP_PORT` | 465 (1465 without a certificate) | SMTP with implicit TLS |
@@ -752,7 +752,7 @@ The gateway listens on `127.0.0.1:1143` (IMAP) and `1465` (SMTP). Test with Thun
 ### 7.6 Behavior
 
 - The folders are fixed: Inbox, Sent, Drafts, Archive, Junk, Trash. You cannot create new ones.
-- Cloud-Mail files whole conversations, so moving or deleting one message in a client moves its whole conversation.
+- InboxHQ files whole conversations, so moving or deleting one message in a client moves its whole conversation.
 - Deleting in Trash is permanent; deleting anywhere else moves to Trash.
 - Mail sent from a client is delivered through Resend and appears in Sent. When the client also saves a copy to Sent, it is deduplicated by Message-ID.
 - IDLE is supported, and new mail is pushed within about 5 seconds.
@@ -771,7 +771,7 @@ These problems came up in a real deployment, in the order they appeared.
 | Gateway log `listen EACCES: permission denied 0.0.0.0:993` | Non-root users cannot listen on ports below 1024 | Listen on 1993 / 1465 / 1587 in the container and map them in compose, which is the default setup |
 | 993 / 465 / 587 unreachable from outside | The cloud security group (such as an Azure NSG) or firewalld does not allow them | Allow inbound TCP 993, 465 and 587 in both places |
 | Client says the user name or password is invalid; log shows `password is not a client password (cm_...)` | The web sign-in password was used | Generate a client password under Settings → Mail clients and use it for both incoming and outgoing |
-| Log `client password rejected by Cloud-Mail` | The client password was revoked or copied incompletely | Generate a new one |
+| Log `client password rejected by InboxHQ` | The client password was revoked or copied incompletely | Generate a new one |
 | Log `[auth] error ... HTTP 403` | Cloudflare challenges the gateway's calls to the Worker | Add the WAF rules from step 7 and confirm the check command returns 401 |
 | Log `locked out`, or the client reports too many failures | 5 failures in a row from one IP lock it out for 15 minutes | Fix the cause, then `docker compose restart gateway` to clear the lockout |
 | Clients sync and download mail slowly | Each message takes a gateway request to the Worker, and the Worker queries D1 several times; when the gateway, Worker and D1 are in different regions, the latency adds up | Update to the latest image: the gateway downloads in concurrent batches, prefetches the newest mail and caches sign-in results; the Worker caches key checks and counts folders in one query; `[placement] mode = "smart"` in `wrangler.toml` runs the Worker close to D1 |
@@ -792,7 +792,7 @@ Every sign-in is logged with its result and reason (never the password), for exa
 
 ## FAQ
 
-**No mail arrives**: check that Email Routing is enabled and the catch-all or address rules point to the `cloud-mail` Worker, and look for `email` events in the Worker's Observability logs. When a recipient address has no mailbox, mail goes to the admin or bounces, depending on `UNKNOWN_RECIPIENT_POLICY`.
+**No mail arrives**: check that Email Routing is enabled and the catch-all or address rules point to the `inboxhq` Worker, and look for `email` events in the Worker's Observability logs. When a recipient address has no mailbox, mail goes to the admin or bounces, depending on `UNKNOWN_RECIPIENT_POLICY`.
 
 **Sending fails with `RESEND_API_KEY 未配置` (not configured)**: run `npx wrangler secret put RESEND_API_KEY`. For `domain is not verified`, check the domain's status in Resend.
 

@@ -1,10 +1,10 @@
-# Cloud-Mail to-do list
+# InboxHQ to-do list
 
 [简体中文](TODO.md) · **English**
 
 ## IMAP / SMTP support for Outlook and phone mail apps
 
-**Goal**: add a Cloud-Mail account in Outlook (desktop and mobile), iOS Mail, the Gmail app and similar clients, send and receive mail there, and stay in sync with the web app.
+**Goal**: add a InboxHQ account in Outlook (desktop and mobile), iOS Mail, the Gmail app and similar clients, send and receive mail there, and stay in sync with the web app.
 
 **The difficulty**: Cloudflare Workers only handle HTTP requests and Email Routing events. They cannot listen on raw TCP ports such as IMAP (993) or SMTP submission (465 / 587), so a long-running component that accepts TCP connections is needed.
 

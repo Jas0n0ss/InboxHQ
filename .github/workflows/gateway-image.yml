@@ -1,5 +1,5 @@
 # 构建 IMAP / SMTP 网关镜像并推送到 GitHub Container Registry
-# 镜像：ghcr.io/<owner>/cloud-mail-gateway
+# 镜像：ghcr.io/<owner>/inboxhq-gateway
 #   - main 分支的 gateway/ 有改动时更新 latest 和 sha-xxxxxxx
 #   - 推送 gateway-v1.2.3 形式的标签时生成 1.2.3、1.2
 name: Gateway image
@@ -37,7 +37,10 @@ jobs:
 
       - name: Image name
         id: name
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cloud-mail-gateway" >> "$GITHUB_OUTPUT"
+        # 同时推到改名前的 cloud-mail-gateway，旧服务器上的 watchtower 还能收到更新
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/inboxhq-gateway" >> "$GITHUB_OUTPUT"
+          echo "legacy=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cloud-mail-gateway" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -51,15 +54,17 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.name.outputs.image }}
+          images: |
+            ${{ steps.name.outputs.image }}
+            ${{ steps.name.outputs.legacy }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=sha-
             type=match,pattern=gateway-v(\d+\.\d+\.\d+),group=1
             type=match,pattern=gateway-v(\d+\.\d+)\.\d+,group=1
           labels: |
-            org.opencontainers.image.title=Cloud-Mail Gateway
-            org.opencontainers.image.description=IMAP / SMTP gateway for Cloud-Mail
+            org.opencontainers.image.title=InboxHQ Gateway
+            org.opencontainers.image.description=IMAP / SMTP gateway for InboxHQ
 
       - uses: docker/build-push-action@v6
         with:

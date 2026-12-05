@@ -22,7 +22,7 @@ const autoconfig = new Hono<AppEnv>();
 function thunderbird(env: Env, email: string): string {
   const host = clientHost(env)!;
   const domain = email.split('@')[1] || (env.MAIL_DOMAINS || '').split(',')[0] || host;
-  const name = escapeHtml(env.APP_NAME || 'Cloud-Mail');
+  const name = escapeHtml(env.APP_NAME || 'InboxHQ');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <clientConfig version="1.1">
   <emailProvider id="${escapeHtml(domain)}">
@@ -96,7 +96,7 @@ for (const path of ['/autodiscover/autodiscover.xml', '/Autodiscover/Autodiscove
 /** Apple 配置描述文件：包含服务器和账号，不包含密码（安装时由系统提示输入） */
 export function mobileconfig(env: Env, email: string, name: string): string {
   const host = escapeHtml(clientHost(env)!);
-  const app = escapeHtml(env.APP_NAME || 'Cloud-Mail');
+  const app = escapeHtml(env.APP_NAME || 'InboxHQ');
   const e = escapeHtml(email);
   const uuid = () => crypto.randomUUID().toUpperCase();
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -122,14 +122,14 @@ export function mobileconfig(env: Env, email: string, name: string): string {
       <key>OutgoingMailServerUsername</key><string>${e}</string>
       <key>OutgoingPasswordSameAsIncomingPassword</key><true/>
       <key>PayloadDisplayName</key><string>${app}</string>
-      <key>PayloadIdentifier</key><string>org.cloudmail.account.${uuid()}</string>
+      <key>PayloadIdentifier</key><string>org.inboxhq.account.${uuid()}</string>
       <key>PayloadType</key><string>com.apple.mail.managed</string>
       <key>PayloadUUID</key><string>${uuid()}</string>
       <key>PayloadVersion</key><integer>1</integer>
     </dict>
   </array>
   <key>PayloadDisplayName</key><string>${app} 邮箱</string>
-  <key>PayloadIdentifier</key><string>org.cloudmail.profile.${uuid()}</string>
+  <key>PayloadIdentifier</key><string>org.inboxhq.profile.${uuid()}</string>
   <key>PayloadRemovalDisallowed</key><false/>
   <key>PayloadType</key><string>Configuration</string>
   <key>PayloadUUID</key><string>${uuid()}</string>

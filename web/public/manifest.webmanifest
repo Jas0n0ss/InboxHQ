@@ -1,6 +1,6 @@
 {
-  "name": "Cloud-Mail",
-  "short_name": "Cloud-Mail",
+  "name": "InboxHQ",
+  "short_name": "InboxHQ",
   "description": "多域名邮件与文件工作台",
   "lang": "zh-CN",
   "start_url": "/#/mail/inbox",

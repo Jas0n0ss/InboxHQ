@@ -75,7 +75,7 @@ INSERT INTO users (id, email, name, password_hash, role, default_from, created_a
   ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, role = 'admin', is_active = 1,
     token_version = users.token_version + 1, updated_at = excluded.updated_at;
 INSERT OR IGNORE INTO mailboxes (id, address, domain_id, display_name, user_id, is_shared, created_at)
-  SELECT ${q(rid('mbx'))}, ${q(email)}, d.id, 'Cloud-Mail', u.id, 0, ${ts}
+  SELECT ${q(rid('mbx'))}, ${q(email)}, d.id, 'InboxHQ', u.id, 0, ${ts}
   FROM domains d, users u WHERE d.name = ${q(domain)} AND u.email = ${q(email)};
 UPDATE mailboxes SET user_id = (SELECT id FROM users WHERE email = ${q(email)}) WHERE address = ${q(email)} AND user_id IS NULL;
 `;
@@ -85,7 +85,7 @@ if (flag('print')) {
   process.exit(0);
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'cloud-mail-'));
+const dir = mkdtempSync(join(tmpdir(), 'inboxhq-'));
 const file = join(dir, 'init-admin.sql');
 writeFileSync(file, sql);
 console.log(`→ 在${target === '--remote' ? '远程' : '本地'} D1（${dbName}）中初始化管理员 ${email}`);

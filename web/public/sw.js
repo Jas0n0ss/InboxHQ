@@ -1,4 +1,4 @@
-// Cloud-Mail service worker：让网页可以「添加到主屏幕」安装，并在后台标签页显示新邮件通知。
+// InboxHQ service worker：让网页可以「添加到主屏幕」安装，并在后台标签页显示新邮件通知。
 // 不缓存任何接口数据：邮件内容只从服务器实时读取。
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

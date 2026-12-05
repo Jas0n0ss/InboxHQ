@@ -1,8 +1,8 @@
-# Cloud-Mail architecture
+# InboxHQ architecture
 
 [简体中文](ARCHITECTURE.md) · **English**
 
-Cloud-Mail has no server of its own. One Cloudflare Worker does four jobs: it receives mail from Email Routing, sends mail through Resend, serves the `/api` endpoints and hosts the static frontend. Data lives in D1 (structured data) and R2 (raw messages, attachments, drive files and wallpapers).
+InboxHQ has no server of its own. One Cloudflare Worker does four jobs: it receives mail from Email Routing, sends mail through Resend, serves the `/api` endpoints and hosts the static frontend. Data lives in D1 (structured data) and R2 (raw messages, attachments, drive files and wallpapers).
 
 ## Overview
 
@@ -14,7 +14,7 @@ flowchart LR
     Browser[Browser<br/>React SPA] -->|"HTTPS /api/*"| W
     Browser -->|static files| Assets[Workers Assets<br/>web/dist]
 
-    subgraph W[Cloudflare Worker: cloud-mail]
+    subgraph W[Cloudflare Worker: inboxhq]
         direction TB
         Hono[Hono routes<br/>worker/src/routes]
         Inbound[Inbound handling<br/>lib/inbound.ts]
@@ -60,7 +60,7 @@ IMAP requires UIDs in a folder to increase strictly and never be reused. Migrati
 ## Directory layout
 
 ```text
-cloud-mail/
+inboxhq/
 ├── worker/src/
 │   ├── index.ts          # three entry points: fetch / email / scheduled
 │   ├── env.ts            # types for environment variables and bindings

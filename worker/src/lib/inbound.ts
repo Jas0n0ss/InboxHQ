@@ -102,7 +102,7 @@ async function processEmail(message: ForwardableEmailMessage, env: Env, ctx: Exe
   const parsed = await PostalMime.parse(raw);
   const ts = now();
   const id = uid('msg');
-  const messageIdHeader = stripMsgId(parsed.messageId) || `${id}@cloud-mail.local`;
+  const messageIdHeader = stripMsgId(parsed.messageId) || `${id}@inboxhq.local`;
 
   // 去重：同一邮箱重复投递同一 Message-ID 时忽略
   const dup = await env.DB.prepare('SELECT id FROM messages WHERE mailbox_id = ? AND message_id_header = ? LIMIT 1')

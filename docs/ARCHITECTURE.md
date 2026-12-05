@@ -1,8 +1,8 @@
-# Cloud-Mail 技术架构
+# InboxHQ 技术架构
 
 **简体中文** · [English](ARCHITECTURE.en.md)
 
-Cloud-Mail 没有自己的服务器。一个 Cloudflare Worker 同时承担四件事：接收 Email Routing 转来的邮件、通过 Resend 发信、提供 `/api` 接口、托管前端静态页面。数据放在 D1（结构化数据）和 R2（邮件原文、附件、云盘文件、壁纸）里。
+InboxHQ 没有自己的服务器。一个 Cloudflare Worker 同时承担四件事：接收 Email Routing 转来的邮件、通过 Resend 发信、提供 `/api` 接口、托管前端静态页面。数据放在 D1（结构化数据）和 R2（邮件原文、附件、云盘文件、壁纸）里。
 
 ## 整体架构
 
@@ -14,7 +14,7 @@ flowchart LR
     Browser[浏览器<br/>React 单页应用] -->|"HTTPS /api/*"| W
     Browser -->|静态资源| Assets[Workers Assets<br/>web/dist]
 
-    subgraph W[Cloudflare Worker：cloud-mail]
+    subgraph W[Cloudflare Worker：inboxhq]
         direction TB
         Hono[Hono 路由<br/>worker/src/routes]
         Inbound[收信处理<br/>lib/inbound.ts]
@@ -60,7 +60,7 @@ IMAP 要求同一文件夹内 UID 严格递增、不复用。迁移 `0003_imap_u
 ## 目录结构
 
 ```text
-cloud-mail/
+inboxhq/
 ├── worker/src/
 │   ├── index.ts          # 三个入口：fetch / email / scheduled
 │   ├── env.ts            # 环境变量与绑定的类型

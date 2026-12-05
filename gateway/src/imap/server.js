@@ -136,7 +136,7 @@ class Session {
     socket.on('data', (d) => this.onData(d));
     socket.on('error', () => this.close());
     socket.on('close', () => this.close());
-    this.send(`* OK [CAPABILITY ${CAPS}] Cloud-Mail IMAP ready`);
+    this.send(`* OK [CAPABILITY ${CAPS}] InboxHQ IMAP ready`);
   }
 
   touch() {
@@ -266,11 +266,11 @@ class Session {
         if (this.state === 'selected') await this.refreshIfChanged(true);
         return this.send(`${tag} OK ${cmd} completed`);
       case 'LOGOUT':
-        this.send('* BYE Cloud-Mail IMAP logging out');
+        this.send('* BYE InboxHQ IMAP logging out');
         this.send(`${tag} OK LOGOUT completed`);
         return this.socket.end();
       case 'ID':
-        this.send('* ID ("name" "Cloud-Mail" "vendor" "Cloud-Mail")');
+        this.send('* ID ("name" "InboxHQ" "vendor" "InboxHQ")');
         return this.send(`${tag} OK ID completed`);
       case 'LOGIN':
         return this.login(tag, str(args[0]), str(args[1]));
@@ -304,7 +304,7 @@ class Session {
       case 'CREATE':
       case 'DELETE':
       case 'RENAME':
-        throw new No('Folders are fixed in Cloud-Mail', 'CANNOT');
+        throw new No('Folders are fixed in InboxHQ', 'CANNOT');
       case 'SUBSCRIBE':
       case 'UNSUBSCRIBE':
         return this.send(`${tag} OK ${cmd} completed`);
@@ -346,7 +346,7 @@ class Session {
   async login(tag, user, pass) {
     if (this.state !== 'notauth') throw new Bad('Already authenticated');
     const r = await authenticate(user, pass, this.ip);
-    if (!r) throw new No('Invalid credentials: use your email address and a Cloud-Mail API key as the password', 'AUTHENTICATIONFAILED');
+    if (!r) throw new No('Invalid credentials: use your email address and a InboxHQ API key as the password', 'AUTHENTICATIONFAILED');
     this.api = r.api;
     this.email = r.email;
     this.state = 'auth';

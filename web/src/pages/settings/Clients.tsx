@@ -230,7 +230,7 @@ function ClientGuide({ host, username, ports, enabled }: { host: string; usernam
           <button
             className="btn btn-primary !h-7 shrink-0"
             disabled={!enabled}
-            onClick={() => downloadFile('/sync/mobileconfig', 'cloud-mail.mobileconfig').catch((e) => toast(e.message, 'error'))}
+            onClick={() => downloadFile('/sync/mobileconfig', 'inboxhq.mobileconfig').catch((e) => toast(e.message, 'error'))}
           >
             下载
           </button>

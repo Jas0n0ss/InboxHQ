@@ -35,7 +35,7 @@ export const useApp = () => useContext(Ctx);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
-  const [appName, setAppName] = useState('Cloud-Mail');
+  const [appName, setAppName] = useState('InboxHQ');
   const [ready, setReady] = useState(false);
   const [counts, setCounts] = useState<Counts>({ inbox: 0, spam: 0, drafts: 0, perMailbox: {} });
   const [compose, setCompose] = useState<ComposeInit | null>(null);

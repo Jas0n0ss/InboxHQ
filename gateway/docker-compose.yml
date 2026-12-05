@@ -1,4 +1,4 @@
-# Cloud-Mail IMAP / SMTP 网关
+# InboxHQ IMAP / SMTP 网关
 #
 # 只需要这个文件和 .env：
 #   1. 复制 .env.example 为 .env，填好域名和 Cloudflare API 令牌
@@ -6,17 +6,18 @@
 #
 # certbot 容器用 Cloudflare DNS 验证申请证书，每 12 小时检查一次续期；
 # 网关检测到证书文件变化后自动重新加载，不用重启。
-# 镜像由 GitHub Actions 自动构建：ghcr.io/jas0n0ss/cloud-mail-gateway
+# 镜像由 GitHub Actions 自动构建：ghcr.io/jas0n0ss/inboxhq-gateway
 
 services:
   gateway:
-    image: ${GATEWAY_IMAGE:-ghcr.io/jas0n0ss/cloud-mail-gateway:latest}
+    image: ${GATEWAY_IMAGE:-ghcr.io/jas0n0ss/inboxhq-gateway:latest}
     # 克隆了整个仓库时，docker compose up -d --build 会用本地代码构建
     build: .
-    container_name: cloud-mail-gateway
+    container_name: inboxhq-gateway
     restart: unless-stopped
     environment:
-      CLOUD_MAIL_URL: ${CLOUD_MAIL_URL:?请在 .env 里设置 CLOUD_MAIL_URL}
+      # 旧 .env 里的 CLOUD_MAIL_URL 继续有效
+      INBOXHQ_URL: ${INBOXHQ_URL:-${CLOUD_MAIL_URL:?请在 .env 里设置 INBOXHQ_URL}}
       HOSTNAME_PUBLIC: ${MAIL_HOST:?请在 .env 里设置 MAIL_HOST}
       TLS_CERT: /certs/fullchain.pem
       TLS_KEY: /certs/privkey.pem
@@ -40,7 +41,7 @@ services:
 
   certbot:
     image: certbot/dns-cloudflare:latest
-    container_name: cloud-mail-certbot
+    container_name: inboxhq-certbot
     restart: unless-stopped
     environment:
       MAIL_HOST: ${MAIL_HOST}
@@ -92,7 +93,7 @@ services:
   # 可选：自动拉取新版网关镜像。启用：docker compose --profile autoupdate up -d
   watchtower:
     image: containrrr/watchtower:latest
-    container_name: cloud-mail-watchtower
+    container_name: inboxhq-watchtower
     restart: unless-stopped
     profiles: ["autoupdate"]
     volumes:

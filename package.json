@@ -1,9 +1,9 @@
 {
-  "name": "cloud-mail",
+  "name": "inboxhq",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Cloud-Mail：基于 Cloudflare Workers + D1 + R2 + Email Routing 的多域名邮件与文件工作台",
+  "description": "InboxHQ：基于 Cloudflare Workers + D1 + R2 + Email Routing 的多域名邮件与文件工作台",
   "scripts": {
     "dev": "npm run build:web && concurrently -k -n worker,web -c blue,magenta \"wrangler dev --port 8787\" \"vite --config web/vite.config.ts\"",
     "dev:worker": "wrangler dev --port 8787",

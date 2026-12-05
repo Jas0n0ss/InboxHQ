@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 /**
- * 调用 Cloud-Mail Worker 的 /api/sync 接口。每个登录会话持有自己的 API Key。
+ * 调用 InboxHQ Worker 的 /api/sync 接口。每个登录会话持有自己的 API Key。
  */
-const BASE = (process.env.CLOUD_MAIL_URL || 'http://localhost:8787').replace(/\/+$/, '');
-const UA = 'Cloud-Mail-Gateway/1.0';
+// CLOUD_MAIL_URL 是改名前的变量名，继续兼容
+const BASE = (process.env.INBOXHQ_URL || process.env.CLOUD_MAIL_URL || 'http://localhost:8787').replace(/\/+$/, '');
+const UA = 'InboxHQ-Gateway/1.0';
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -144,7 +145,7 @@ export async function authenticate(username, password, ip) {
   try {
     me = await api.me();
   } catch (e) {
-    if (e.status === 401) return fail('client password rejected by Cloud-Mail (revoked or mistyped)');
+    if (e.status === 401) return fail('client password rejected by InboxHQ (revoked or mistyped)');
     console.error(`[auth] error ${who}: HTTP ${e.status || ''} ${e.message}`);
     throw e;
   }

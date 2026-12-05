@@ -1,8 +1,8 @@
-# Cloud-Mail 部署指南
+# InboxHQ 部署指南
 
 **简体中文** · [English](DEPLOY.en.md)
 
-Cloud-Mail 跑在一个 Cloudflare Worker 上：Hono 提供 `/api/*` 接口，Workers Assets 托管 React 前端，`email()` 处理器接收 Email Routing 转来的邮件。元数据存 D1，原始 `.eml`、附件和云盘文件存 R2，发信走 Resend。
+InboxHQ 跑在一个 Cloudflare Worker 上：Hono 提供 `/api/*` 接口，Workers Assets 托管 React 前端，`email()` 处理器接收 Email Routing 转来的邮件。元数据存 D1，原始 `.eml`、附件和云盘文件存 R2，发信走 Resend。
 
 本文按这个顺序组织：快速开始 → 部署教程 → 环境配置 → 邮件发送 → AI 接入与系统设置 → API 接口。
 
@@ -10,8 +10,8 @@ Cloud-Mail 跑在一个 Cloudflare Worker 上：Hono 提供 `/api/*` 接口，Wo
 
 | 项目 | 值 |
 | --- | --- |
-| 项目目录 | `cloud-mail` |
-| 工作台名称 / 默认发件人名称 | `Cloud-Mail` |
+| 项目目录 | `inboxhq` |
+| 工作台名称 / 默认发件人名称 | `InboxHQ` |
 | 邮箱域名 | `msfts.org` |
 | 访问地址 | `https://mail.msfts.org`（Workers 自定义域名，已关闭 workers.dev 地址） |
 | D1 数据库 | `cloud-mail-db` |
@@ -23,7 +23,7 @@ Cloud-Mail 跑在一个 Cloudflare Worker 上：Hono 提供 `/api/*` 接口，Wo
 ```mermaid
 flowchart LR
     S[外部发件人] -->|SMTP| ER[Cloudflare Email Routing]
-    ER -->|email 事件| W[Worker: cloud-mail]
+    ER -->|email 事件| W[Worker: inboxhq]
     U[浏览器] -->|HTTPS| W
     W -->|/api/*| H[Hono API]
     W -->|其余路径| A[Workers Assets<br/>React SPA]
@@ -88,7 +88,7 @@ npx wrangler dev --port 8787 --var SEND_PROVIDER:log
 ### 目录结构
 
 ```text
-cloud-mail/
+inboxhq/
 ├── wrangler.toml            # Worker、D1、R2、Assets 配置
 ├── .env.example             # 环境变量说明（本地复制为 .dev.vars）
 ├── migrations/0001_init.sql # D1 表结构与索引
@@ -193,7 +193,7 @@ routes = [
 ### 2.6 配置 Email Routing（收信）
 
 1. Cloudflare 控制台 → 选择 `msfts.org` → **Email** → **Email Routing** → 启用。Cloudflare 会提示添加 MX 和 SPF 记录，点击自动添加。
-2. **Routing rules** → **Catch-all address** → Action 选 **Send to a Worker** → 选择 `cloud-mail` → 启用。
+2. **Routing rules** → **Catch-all address** → Action 选 **Send to a Worker** → 选择 `inboxhq` → 启用。
 3. 只想接收部分地址时，不开 Catch-all，改为给每个地址（如 `admin@msfts.org`）单独建一条 **Send to a Worker** 规则。
 
 收到的邮件处理流程：
@@ -213,7 +213,7 @@ routes = [
 | 工作流 | 触发 | 做什么 |
 | --- | --- | --- |
 | `.github/workflows/deploy.yml` | 推送到 `main`（只改 `gateway/`、`docs/`、`*.md` 时不触发），或在 Actions 页面手动运行 | 类型检查、构建前端、执行 D1 远程迁移、`wrangler deploy` |
-| `.github/workflows/gateway-image.yml` | `gateway/` 有改动，或推送 `gateway-v*` 标签 | 构建网关镜像并推送到 `ghcr.io/<owner>/cloud-mail-gateway` |
+| `.github/workflows/gateway-image.yml` | `gateway/` 有改动，或推送 `gateway-v*` 标签 | 构建网关镜像并推送到 `ghcr.io/<owner>/inboxhq-gateway` |
 
 部署工作流需要一个 Cloudflare API 令牌。Cloudflare 后台「我的个人资料 → API 令牌 → 创建令牌」，选「编辑 Cloudflare Workers」模板，再补一项权限：
 
@@ -229,9 +229,9 @@ routes = [
 
 | 变量 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `APP_NAME` | var | `Cloud-Mail` | 侧边栏和登录页显示的名称 |
+| `APP_NAME` | var | `InboxHQ` | 侧边栏和登录页显示的名称 |
 | `MAIL_DOMAINS` | var | `msfts.org` | 启动时写入的域名，逗号分隔 |
-| `DEFAULT_FROM_NAME` | var | `Cloud-Mail` | 邮箱未设置显示名时的发件人名称 |
+| `DEFAULT_FROM_NAME` | var | `InboxHQ` | 邮箱未设置显示名时的发件人名称 |
 | `ADMIN_EMAIL` | var | `admin@msfts.org` | 初始管理员邮箱 |
 | `ADMIN_PASSWORD` | secret | — | 初始管理员密码 |
 | `JWT_SECRET` | secret | — | JWT 签名密钥，至少 16 位，建议 32 位以上 |
@@ -253,7 +253,7 @@ routes = [
 
 - 公开注册默认关闭：登录页只有邮箱和密码，`/api/auth/register` 返回 `403`。
 - 管理员可以在「设置 → 用户 → 公开注册」打开开关，并选择允许注册的域名。打开后登录页出现「注册」入口，访客自己创建成员账号和同名邮箱。admin、postmaster、noreply 等系统地址不能注册，已被占用的地址也不行；密码至少 8 位；同一 IP 每小时最多注册 5 次。
-- 新注册的地址要能收信，Email Routing 里需要把它（或该域名的 Catch-all）路由到 `cloud-mail` Worker，见 2.6 节。
+- 新注册的地址要能收信，Email Routing 里需要把它（或该域名的 Catch-all）路由到 `inboxhq` Worker，见 2.6 节。
 - 其他账号来源：首次启动时根据 `ADMIN_EMAIL` 自动创建、`scripts/init-admin.mjs`、管理员在「设置 → 用户」中创建。
 - 修改密码、停用账号或调整角色后，该用户已签发的 JWT 立即失效（`token_version` 递增）。
 
@@ -503,7 +503,7 @@ Worker 只能处理 HTTP 请求，不能监听 IMAP（993）和 SMTP（465 / 587
 ```mermaid
 flowchart LR
     Client[Outlook / iPhone 邮件 / Gmail App] -->|"IMAP 993 · SMTP 465/587"| GW[gateway<br/>Node.js]
-    GW -->|"HTTPS /api/sync/*<br/>X-API-Key"| W[Cloud-Mail Worker]
+    GW -->|"HTTPS /api/sync/*<br/>X-API-Key"| W[InboxHQ Worker]
     W --> D1[(D1)]
     W --> R2[(R2)]
     W --> Resend[Resend]
@@ -538,18 +538,18 @@ sudo firewall-cmd --permanent --add-port={993,465,587}/tcp && sudo firewall-cmd 
 
 #### 第 2 步：准备 compose 文件
 
-网关镜像由 GitHub Actions 自动构建，发布在 `ghcr.io/jas0n0ss/cloud-mail-gateway`（`linux/amd64` 和 `linux/arm64`），服务器上不用装 Node，也不用自己构建。只需要 `gateway/` 里的两个文件：
+网关镜像由 GitHub Actions 自动构建，发布在 `ghcr.io/jas0n0ss/inboxhq-gateway`（`linux/amd64` 和 `linux/arm64`），服务器上不用装 Node，也不用自己构建。只需要 `gateway/` 里的两个文件：
 
 ```bash
-mkdir -p ~/cloud-mail-gateway && cd ~/cloud-mail-gateway
-git clone --depth 1 https://github.com/Jas0n0ss/cloud-mail.git /tmp/cloud-mail
-cp /tmp/cloud-mail/gateway/docker-compose.yml /tmp/cloud-mail/gateway/.env.example . && rm -rf /tmp/cloud-mail
+mkdir -p ~/inboxhq-gateway && cd ~/inboxhq-gateway
+git clone --depth 1 https://github.com/Jas0n0ss/cloud-mail.git /tmp/inboxhq
+cp /tmp/inboxhq/gateway/docker-compose.yml /tmp/inboxhq/gateway/.env.example . && rm -rf /tmp/inboxhq
 cp .env.example .env
 ```
 
-已经克隆过整个仓库的话，直接在 `cloud-mail/gateway` 目录操作即可。
+已经克隆过整个仓库的话，直接在 `inboxhq/gateway` 目录操作即可。
 
-> 仓库是私有的，镜像默认也是私有的。服务器拉镜像前先登录：`echo <GitHub 令牌> | docker login ghcr.io -u <GitHub 用户名> --password-stdin`，令牌只需要 `read:packages` 权限。想让别人免登录使用，到 GitHub 个人主页 → Packages → cloud-mail-gateway → Package settings，把可见性改成 Public。
+> 仓库是私有的，镜像默认也是私有的。服务器拉镜像前先登录：`echo <GitHub 令牌> | docker login ghcr.io -u <GitHub 用户名> --password-stdin`，令牌只需要 `read:packages` 权限。想让别人免登录使用，到 GitHub 个人主页 → Packages → inboxhq-gateway → Package settings，把可见性改成 Public。
 
 #### 第 3 步：创建 Cloudflare API 令牌
 
@@ -583,10 +583,10 @@ unset T Z
 | 变量 | 示例 | 说明 |
 | --- | --- | --- |
 | `MAIL_HOST` | `imap.msfts.org` | 网关主机名，也是证书的域名 |
-| `CLOUD_MAIL_URL` | `https://mail.msfts.org` | Cloud-Mail 网页地址 |
+| `INBOXHQ_URL` | `https://mail.msfts.org` | InboxHQ 网页地址 |
 | `CF_API_TOKEN` | | 第 3 步创建的令牌 |
 | `ACME_EMAIL` | 可留空 | Let's Encrypt 账号邮箱，接收到期提醒 |
-| `GATEWAY_IMAGE` | 可留空 | 指定镜像或版本，默认 `ghcr.io/jas0n0ss/cloud-mail-gateway:latest` |
+| `GATEWAY_IMAGE` | 可留空 | 指定镜像或版本，默认 `ghcr.io/jas0n0ss/inboxhq-gateway:latest` |
 
 `.env` 里有令牌，限制好权限：
 
@@ -599,11 +599,11 @@ docker compose logs -f
 首次启动约一分钟：certbot 申请证书，网关等证书出现后再开始监听。日志里依次出现下面几行即成功：
 
 ```text
-cloud-mail-gateway  | [gateway] waiting for certificate /certs/fullchain.pem ...
-cloud-mail-certbot  | [certbot] certificate published for imap.msfts.org
-cloud-mail-gateway  | [imap] listening on 0.0.0.0:1993 (TLS)
-cloud-mail-gateway  | [smtp] listening on 0.0.0.0:1465 (TLS)
-cloud-mail-gateway  | [smtp] listening on 0.0.0.0:1587 (STARTTLS)
+inboxhq-gateway  | [gateway] waiting for certificate /certs/fullchain.pem ...
+inboxhq-certbot  | [certbot] certificate published for imap.msfts.org
+inboxhq-gateway  | [imap] listening on 0.0.0.0:1993 (TLS)
+inboxhq-gateway  | [smtp] listening on 0.0.0.0:1465 (TLS)
+inboxhq-gateway  | [smtp] listening on 0.0.0.0:1587 (STARTTLS)
 ```
 
 容器以非 root 用户运行，不能监听 1024 以下的端口，所以内部用 1993 / 1465 / 1587，compose 再映射到主机的 993 / 465 / 587。客户端连的仍然是 993、465、587。
@@ -644,7 +644,7 @@ docker compose --profile autoupdate up -d
 
 镜像私有时，watchtower 会读取宿主机 `~/.docker/config.json` 里的登录信息，需要另外把它挂进容器，或者把镜像设为 Public。
 
-**镜像标签。** `latest` 跟随 main 分支；每次构建还有 `sha-xxxxxxx`；推送 `gateway-v1.2.3` 形式的 git 标签会生成 `1.2.3` 和 `1.2`。想固定版本时在 `.env` 里设置 `GATEWAY_IMAGE=ghcr.io/jas0n0ss/cloud-mail-gateway:1.2`。
+**镜像标签。** `latest` 跟随 main 分支；每次构建还有 `sha-xxxxxxx`；推送 `gateway-v1.2.3` 形式的 git 标签会生成 `1.2.3` 和 `1.2`。想固定版本时在 `.env` 里设置 `GATEWAY_IMAGE=ghcr.io/jas0n0ss/inboxhq-gateway:1.2`。
 
 **使用宿主机已有的证书。** 已经在宿主机用 certbot 管理证书时，可以不用 certbot 容器：先 `sudo ./sync-cert.sh` 把证书复制到 `./certs`，再新建 `docker-compose.override.yml`：
 
@@ -661,8 +661,8 @@ services:
 
 ```bash
 printf '#!/bin/sh\nexec %s/sync-cert.sh\n' "$(pwd)" \
-  | sudo tee /etc/letsencrypt/renewal-hooks/deploy/cloud-mail-gateway.sh >/dev/null
-sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/cloud-mail-gateway.sh
+  | sudo tee /etc/letsencrypt/renewal-hooks/deploy/inboxhq-gateway.sh >/dev/null
+sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/inboxhq-gateway.sh
 ```
 
 #### 第 6 步：Worker 侧配置
@@ -732,14 +732,14 @@ docker compose logs -f --tail 100                # 查看日志
 docker compose logs --tail 50 gateway | grep auth   # 查看登录记录
 docker compose pull && docker compose up -d      # 更新网关镜像
 docker compose restart gateway                   # 重启（同时清除登录失败锁定）
-docker build -t cloud-mail-gateway . && GATEWAY_IMAGE=cloud-mail-gateway docker compose up -d   # 用本地代码构建
+docker build -t inboxhq-gateway . && GATEWAY_IMAGE=inboxhq-gateway docker compose up -d   # 用本地代码构建
 ```
 
 ### 7.4 网关环境变量
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CLOUD_MAIL_URL` | `http://localhost:8787` | Worker 地址 |
+| `INBOXHQ_URL` | `http://localhost:8787` | Worker 地址 |
 | `TLS_CERT` / `TLS_KEY` | 无 | 证书和私钥路径；不设置则以明文端口运行，只用于本地开发 |
 | `IMAP_PORT` | 993（无证书时 1143） | IMAP 隐式 TLS |
 | `SMTP_PORT` | 465（无证书时 1465） | SMTP 隐式 TLS |
@@ -766,7 +766,7 @@ cd gateway && npm install && npm run dev
 ### 7.6 行为说明
 
 - 文件夹固定为 收件箱、已发送、草稿、归档、垃圾邮件、垃圾箱，不能新建。
-- Cloud-Mail 按会话管理文件夹，所以在客户端移动或删除一封邮件，会移动它所在的整个会话。
+- InboxHQ 按会话管理文件夹，所以在客户端移动或删除一封邮件，会移动它所在的整个会话。
 - 在垃圾箱里删除是彻底删除；在其他文件夹删除是移到垃圾箱。
 - 客户端发出的邮件经 Resend 投递，出现在「已发送」；客户端再往「已发送」存副本时按 Message-ID 去重。
 - 支持 IDLE，新邮件约 5 秒内推送。
@@ -787,7 +787,7 @@ cd gateway && npm install && npm run dev
 | 网关日志 `listen EACCES: permission denied 0.0.0.0:993` | 非 root 用户不能监听 1024 以下端口 | 容器内监听 1993 / 1465 / 1587，由 compose 映射，已是默认配置 |
 | 外部连不上 993 / 465 / 587 | 云安全组（如 Azure NSG）或 firewalld 没放行 | 两处都放行入站 TCP 993、465、587 |
 | 客户端提示用户名或密码无效，日志 `password is not a client password (cm_...)` | 填的是网页登录密码 | 到 设置 → 邮件客户端 生成客户端密码，收件和发件两处都换成它 |
-| 日志 `client password rejected by Cloud-Mail` | 客户端密码已吊销或复制不完整 | 重新生成一个 |
+| 日志 `client password rejected by InboxHQ` | 客户端密码已吊销或复制不完整 | 重新生成一个 |
 | 日志 `[auth] error ... HTTP 403` | 网关调用 Worker 时被 Cloudflare 质询 | 按第 7 步加 WAF 规则，用验证命令确认返回 401 |
 | 日志 `locked out` 或客户端提示失败次数过多 | 同一 IP 连续失败 5 次，锁定 15 分钟 | 修好原因后 `docker compose restart gateway` 清除锁定 |
 | 客户端同步、下载邮件很慢 | 每封邮件都要经网关请求一次 Worker，Worker 再查好几次 D1，网关、Worker、D1 不在一个地区时延迟会叠加 | 更新到最新镜像：网关批量并发下载、预取最新邮件、缓存登录结果；Worker 缓存 Key 校验、文件夹统计一次查询；`wrangler.toml` 开启 `[placement] mode = "smart"` 让 Worker 靠近 D1 运行 |
@@ -808,7 +808,7 @@ docker compose logs --tail 50 | grep auth
 
 ## 常见问题
 
-**收不到邮件**：确认 Email Routing 已启用、Catch-all 或地址规则指向 `cloud-mail` Worker；在 Worker 的 Observability 日志里查看 `email` 事件。收件地址没有对应邮箱时，按 `UNKNOWN_RECIPIENT_POLICY` 投递给管理员或退信。
+**收不到邮件**：确认 Email Routing 已启用、Catch-all 或地址规则指向 `inboxhq` Worker；在 Worker 的 Observability 日志里查看 `email` 事件。收件地址没有对应邮箱时，按 `UNKNOWN_RECIPIENT_POLICY` 投递给管理员或退信。
 
 **发信报 `RESEND_API_KEY 未配置`**：执行 `npx wrangler secret put RESEND_API_KEY`。报 `domain is not verified` 时，回到 Resend 检查域名状态。
 

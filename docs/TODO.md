@@ -1,10 +1,10 @@
-# Cloud-Mail 待办清单
+# InboxHQ 待办清单
 
 **简体中文** · [English](TODO.en.md)
 
 ## 支持 IMAP / SMTP，在 Outlook 和手机邮件 App 里收发
 
-**目标**：在 Outlook（桌面和移动端）、iOS 邮件、Gmail App 等客户端里添加 Cloud-Mail 账号，直接收发邮件，和网页版数据同步。
+**目标**：在 Outlook（桌面和移动端）、iOS 邮件、Gmail App 等客户端里添加 InboxHQ 账号，直接收发邮件，和网页版数据同步。
 
 **难点**：Cloudflare Workers 只处理 HTTP 请求和 Email Routing 事件，不能监听 IMAP（993）、SMTP 提交（465 / 587）这类原始 TCP 端口。所以需要一个能长时间运行、接受 TCP 连接的组件。
 

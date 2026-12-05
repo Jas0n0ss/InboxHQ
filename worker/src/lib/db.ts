@@ -28,7 +28,7 @@ export async function ensureBootstrap(env: Env): Promise<void> {
       password: env.ADMIN_PASSWORD,
       name: 'Administrator',
       role: 'admin',
-      displayName: env.DEFAULT_FROM_NAME || env.APP_NAME || 'Cloud-Mail',
+      displayName: env.DEFAULT_FROM_NAME || env.APP_NAME || 'InboxHQ',
     });
   }
   bootstrapped = true;

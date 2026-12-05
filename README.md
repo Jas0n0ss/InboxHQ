@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="web/public/favicon.svg" width="88" height="88" alt="Cloud-Mail" />
+<img src="web/public/favicon.svg" width="88" height="88" alt="InboxHQ" />
 
-# Cloud-Mail
+# InboxHQ
 
 **简体中文** · [English](README.en.md)
 
@@ -17,7 +17,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" />
 </p>
 
-<img src="docs/images/mail-light.jpg" alt="Cloud-Mail 收件箱（浅色，山峦壁纸）" width="100%" />
+<img src="docs/images/mail-light.jpg" alt="InboxHQ 收件箱（浅色，山峦壁纸）" width="100%" />
 
 </div>
 
@@ -102,11 +102,11 @@ npm run deploy    # 构建并部署
 
 ### 可选：IMAP / SMTP 网关
 
-网关镜像由 GitHub Actions 自动构建（`ghcr.io/jas0n0ss/cloud-mail-gateway`），证书由 compose 里的 certbot 容器通过 Cloudflare DNS 验证自动申请和续期。服务器上只需要 Docker：
+网关镜像由 GitHub Actions 自动构建（`ghcr.io/jas0n0ss/inboxhq-gateway`），证书由 compose 里的 certbot 容器通过 Cloudflare DNS 验证自动申请和续期。服务器上只需要 Docker：
 
 ```bash
 cd gateway
-cp .env.example .env    # 填 MAIL_HOST、CLOUD_MAIL_URL、CF_API_TOKEN
+cp .env.example .env    # 填 MAIL_HOST、INBOXHQ_URL、CF_API_TOKEN
 docker compose up -d
 ```
 

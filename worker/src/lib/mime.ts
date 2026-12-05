@@ -47,7 +47,7 @@ function b64Body(s: string | Uint8Array): string {
 }
 
 function boundary(): string {
-  return `----=_CloudMail_${crypto.randomUUID().replace(/-/g, '')}`;
+  return `----=_InboxHQ_${crypto.randomUUID().replace(/-/g, '')}`;
 }
 
 export function buildMime(input: MimeInput): string {
@@ -62,7 +62,7 @@ export function buildMime(input: MimeInput): string {
     input.inReplyTo ? `In-Reply-To: <${input.inReplyTo}>` : '',
     input.references?.length ? `References: ${input.references.map((r) => `<${r}>`).join(' ')}` : '',
     'MIME-Version: 1.0',
-    'X-Mailer: Cloud-Mail',
+    'X-Mailer: InboxHQ',
   ].filter(Boolean);
 
   const textPart = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', b64Body(input.text)].join('\r\n');

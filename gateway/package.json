@@ -1,16 +1,16 @@
 {
-  "name": "cloud-mail-gateway",
+  "name": "inboxhq-gateway",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Cloud-Mail IMAP / SMTP 网关：让 Outlook、iOS 邮件等客户端收发 Cloud-Mail 邮件",
+  "description": "InboxHQ IMAP / SMTP 网关：让 Outlook、iOS 邮件等客户端收发 InboxHQ 邮件",
   "main": "src/index.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "start": "node src/index.js",
-    "dev": "ALLOW_INSECURE_AUTH=true CLOUD_MAIL_URL=http://localhost:8788 node --watch src/index.js"
+    "dev": "ALLOW_INSECURE_AUTH=true INBOXHQ_URL=http://localhost:8788 node --watch src/index.js"
   },
   "dependencies": {
     "smtp-server": "^3.14.0"

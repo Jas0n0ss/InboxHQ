@@ -124,7 +124,7 @@ export function Mailboxes() {
             {!form.alias_of && (
               <>
                 <Field label="发件显示名">
-                  <input className="input" value={form.display_name} placeholder="Cloud-Mail" onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
+                  <input className="input" value={form.display_name} placeholder="InboxHQ" onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
                 </Field>
                 <Field label="分配给用户">
                   <select className="input" value={form.user_id} onChange={(e) => setForm({ ...form, user_id: e.target.value })}>

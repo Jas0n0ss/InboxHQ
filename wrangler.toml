@@ -1,5 +1,5 @@
 # ============================================================
-# Cloud-Mail · Cloudflare Workers 配置
+# InboxHQ · Cloudflare Workers 配置
 # 文档：DEPLOY.md
 # ============================================================
 name = "cloud-mail"
@@ -28,9 +28,9 @@ run_worker_first = ["/api/*", "/.well-known/autoconfig/*", "/mail/config-v1.1.xm
 # 敏感值（JWT_SECRET / ENCRYPTION_KEY / RESEND_API_KEY / AI_API_KEY / ADMIN_PASSWORD）
 # 请使用 `wrangler secret put <NAME>` 设置，本地开发写入 .dev.vars
 [vars]
-APP_NAME = "Cloud-Mail"
+APP_NAME = "InboxHQ"
 MAIL_DOMAINS = "msfts.org"
-DEFAULT_FROM_NAME = "Cloud-Mail"
+DEFAULT_FROM_NAME = "InboxHQ"
 ADMIN_EMAIL = "admin@msfts.org"
 SEND_PROVIDER = "resend"
 ARCHIVE_SENT_TO_R2 = "true"

@@ -111,7 +111,7 @@ export async function sendComposed(env: Env, user: AuthUser, p: ComposePayload) 
   if (to.length + cc.length + bcc.length > 50) throw new HttpError(400, '单封邮件收件人不能超过 50 个');
   const subject = (p.subject || '').trim() || '(无主题)';
   const { sender, storeBox } = await resolveFrom(env, user, p.from);
-  const fromAddr: Address = { name: sender.display_name || env.DEFAULT_FROM_NAME || 'Cloud-Mail', address: sender.address };
+  const fromAddr: Address = { name: sender.display_name || env.DEFAULT_FROM_NAME || 'InboxHQ', address: sender.address };
 
   // 回复：继承线程与 References
   let threadId: string | null = null;

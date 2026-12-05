@@ -38,7 +38,7 @@ export function Signatures() {
         title="我的签名"
         desc="签名可在写信台一键插入：Markdown 模式插入 HTML 片段，原样模式插入其纯文本"
         action={
-          <button className="btn btn-primary !h-7" onClick={() => setForm({ name: '默认签名', html: '<p>此致<br><strong>Cloud-Mail</strong></p>', mailbox_id: '', is_default: true })}>
+          <button className="btn btn-primary !h-7" onClick={() => setForm({ name: '默认签名', html: '<p>此致<br><strong>InboxHQ</strong></p>', mailbox_id: '', is_default: true })}>
             <Plus size={14} /> 新建签名
           </button>
         }

@@ -1,5 +1,5 @@
 /**
- * Cloud-Mail Worker 入口
+ * InboxHQ Worker 入口
  *  - fetch：Hono REST API（/api/*），其余路径交给 Workers Assets（React SPA）
  *  - email：Cloudflare Email Routing 收信
  */
@@ -42,7 +42,7 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
-app.get('/api/health', (c) => c.json({ ok: true, app: c.env.APP_NAME || 'Cloud-Mail', time: new Date().toISOString() }));
+app.get('/api/health', (c) => c.json({ ok: true, app: c.env.APP_NAME || 'InboxHQ', time: new Date().toISOString() }));
 
 app.route('/api/auth', authRoutes);
 app.route('/', autoconfigRoutes);

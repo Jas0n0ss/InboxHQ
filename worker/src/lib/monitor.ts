@@ -42,7 +42,7 @@ export async function checkGateway(env: Env): Promise<GatewayHealth | null> {
   const domain = (env.MAIL_DOMAINS || '').split(',')[0]?.trim();
   const notify = async (subject: string, text: string) => {
     if (!admin || !domain) return;
-    await sendEmail(env, { from: { name: `${env.APP_NAME || 'Cloud-Mail'} 监控`, address: admin }, to: [{ name: '', address: admin }], cc: [], bcc: [], subject, text, html: null, headers: { 'Auto-Submitted': 'auto-generated' }, attachments: [] }).catch((e) =>
+    await sendEmail(env, { from: { name: `${env.APP_NAME || 'InboxHQ'} 监控`, address: admin }, to: [{ name: '', address: admin }], cc: [], bcc: [], subject, text, html: null, headers: { 'Auto-Submitted': 'auto-generated' }, attachments: [] }).catch((e) =>
       console.error('gateway alert failed', e),
     );
   };

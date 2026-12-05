@@ -94,6 +94,7 @@ export function generateApiKey(): string {
 
 // ---------------- AES-GCM（加密存储 AI API Key） ----------------
 async function aesKey(secret: string): Promise<CryptoKey> {
+  // 改名后仍用旧前缀：换掉它，数据库里已加密的 API Key 都会解不开
   const raw = await crypto.subtle.digest('SHA-256', enc.encode(`cloud-mail:aes:${secret}`));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }

@@ -75,7 +75,7 @@ export async function maybeAutoReply(
   if (await isLimited(env, key, 1)) return;
   await bump(env, key, window);
   await sendEmail(env, {
-    from: { name: mailbox.display_name || env.DEFAULT_FROM_NAME || 'Cloud-Mail', address: mailbox.address },
+    from: { name: mailbox.display_name || env.DEFAULT_FROM_NAME || 'InboxHQ', address: mailbox.address },
     to: [m.from],
     cc: [],
     bcc: [],

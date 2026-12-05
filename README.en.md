@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="web/public/favicon.svg" width="88" height="88" alt="Cloud-Mail" />
+<img src="web/public/favicon.svg" width="88" height="88" alt="InboxHQ" />
 
-# Cloud-Mail
+# InboxHQ
 
 [简体中文](README.md) · **English**
 
@@ -17,7 +17,7 @@ Add the optional IMAP / SMTP gateway when you want to use Outlook or your phone'
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" />
 </p>
 
-<img src="docs/images/mail-light.jpg" alt="Cloud-Mail inbox (light theme, mountain wallpaper)" width="100%" />
+<img src="docs/images/mail-light.jpg" alt="InboxHQ inbox (light theme, mountain wallpaper)" width="100%" />
 
 </div>
 
@@ -104,11 +104,11 @@ Then set up Email Routing and Resend. The full steps are in [DEPLOY.en.md](DEPLO
 
 ### Optional: IMAP / SMTP gateway
 
-GitHub Actions builds the gateway image (`ghcr.io/jas0n0ss/cloud-mail-gateway`). A certbot container in the compose file gets and renews the certificate through Cloudflare DNS validation. The server only needs Docker:
+GitHub Actions builds the gateway image (`ghcr.io/jas0n0ss/inboxhq-gateway`). A certbot container in the compose file gets and renews the certificate through Cloudflare DNS validation. The server only needs Docker:
 
 ```bash
 cd gateway
-cp .env.example .env    # fill in MAIL_HOST, CLOUD_MAIL_URL, CF_API_TOKEN
+cp .env.example .env    # fill in MAIL_HOST, INBOXHQ_URL, CF_API_TOKEN
 docker compose up -d
 ```
 

@@ -41,7 +41,7 @@ auth.post('/login', async (c) => {
 /** 登录页用：是否开放注册、可注册的域名 */
 auth.get('/config', async (c) => {
   const domains = await registrableDomains(c.env);
-  return c.json({ name: c.env.APP_NAME || 'Cloud-Mail', registration: domains.length > 0, domains });
+  return c.json({ name: c.env.APP_NAME || 'InboxHQ', registration: domains.length > 0, domains });
 });
 
 
@@ -80,7 +80,7 @@ auth.get('/me', requireAuth, async (c) => {
   return c.json({
     user: { id: u.id, email: u.email, name: u.name, role: u.role, default_from: u.default_from },
     mailboxes: mailboxes.map((m) => ({ id: m.id, address: m.address, display_name: m.display_name, is_shared: !!m.is_shared, alias_of: m.alias_of })),
-    app: { name: c.env.APP_NAME || 'Cloud-Mail', registration: (await getRegistration(c.env)).enabled },
+    app: { name: c.env.APP_NAME || 'InboxHQ', registration: (await getRegistration(c.env)).enabled },
   });
 });
 

@@ -1,4 +1,4 @@
-# Cloud-Mail AI design
+# InboxHQ AI design
 
 [简体中文](AI.md) · **English**
 

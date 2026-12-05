@@ -19,13 +19,13 @@ export function startSmtp({ port, secure, tlsOptions, host = '0.0.0.0', name }) 
     authMethods: ['PLAIN', 'LOGIN'],
     authOptional: false,
     size: MAX_SIZE,
-    banner: 'Cloud-Mail submission',
+    banner: 'InboxHQ submission',
     logger: false,
 
     async onAuth(auth, session, cb) {
       try {
         const r = await authenticate(auth.username, auth.password, session.remoteAddress);
-        if (!r) return cb(new Error('Invalid credentials: use your email address and a Cloud-Mail API key'));
+        if (!r) return cb(new Error('Invalid credentials: use your email address and a InboxHQ API key'));
         cb(null, { user: r });
       } catch (e) {
         cb(e);

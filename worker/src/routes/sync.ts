@@ -4,7 +4,7 @@
  * 网关（gateway/）把 IMAP、SMTP 命令翻译成这里的 HTTP 调用。客户端用「邮箱地址 + API Key」登录，
  * 网关以 X-API-Key 调用本接口，所以权限与网页版完全一致。
  *
- * 文件夹映射：Cloud-Mail 的文件夹由线程标记决定，IMAP 的文件夹是邮件视图：
+ * 文件夹映射：InboxHQ 的文件夹由线程标记决定，IMAP 的文件夹是邮件视图：
  *   INBOX   收到的邮件（未归档、未删除、非垃圾）
  *   Sent    已发送
  *   Drafts  草稿
@@ -210,7 +210,7 @@ async function rawOf(env: Env, user: AuthUser, row: Record<string, unknown>): Pr
     to: parseJSON<Address[]>(row.to_addrs as string, []),
     cc: parseJSON<Address[]>(row.cc_addrs as string, []),
     subject: (row.subject as string) || '',
-    messageId: (row.message_id_header as string) || `${row.id}@cloud-mail`,
+    messageId: (row.message_id_header as string) || `${row.id}@inboxhq`,
     inReplyTo: (row.in_reply_to as string) || null,
     references: ((row.references_header as string) || '').split(/\s+/).filter(Boolean),
     date: new Date(Number(row.received_at || row.sent_at || row.updated_at || row.created_at)),
@@ -419,7 +419,7 @@ sync.post('/send', async (c) => {
   const r = await deliverAndStore(c.env, user, {
     sender,
     storeBox,
-    fromAddr: { name: mail.from?.name || sender.display_name || c.env.DEFAULT_FROM_NAME || 'Cloud-Mail', address: sender.address },
+    fromAddr: { name: mail.from?.name || sender.display_name || c.env.DEFAULT_FROM_NAME || 'InboxHQ', address: sender.address },
     to,
     cc,
     bcc,
@@ -562,7 +562,7 @@ sync.get('/mobileconfig', (c) => {
   return new Response(mobileconfig(c.env, user.email, user.name), {
     headers: {
       'Content-Type': 'application/x-apple-aspen-config',
-      'Content-Disposition': `attachment; filename="cloud-mail.mobileconfig"`,
+      'Content-Disposition': `attachment; filename="inboxhq.mobileconfig"`,
     },
   });
 });
