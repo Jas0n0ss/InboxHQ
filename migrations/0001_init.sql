@@ -1,6 +1,6 @@
 -- ============================================================
 -- InboxHQ · D1 (SQLite) 初始化 Schema
--- 应用：wrangler d1 migrations apply cloud-mail-db --local|--remote
+-- 应用：wrangler d1 migrations apply <database> --local|--remote
 -- 说明：系统不提供公开注册，账号由初始化脚本或管理员在后台创建
 -- ============================================================
 

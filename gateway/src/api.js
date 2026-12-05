@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto';
 /**
  * 调用 InboxHQ Worker 的 /api/sync 接口。每个登录会话持有自己的 API Key。
  */
-// CLOUD_MAIL_URL 是改名前的变量名，继续兼容
-const BASE = (process.env.INBOXHQ_URL || process.env.CLOUD_MAIL_URL || 'http://localhost:8787').replace(/\/+$/, '');
+const BASE = (process.env.INBOXHQ_URL || 'http://localhost:8787').replace(/\/+$/, '');
 const UA = 'InboxHQ-Gateway/1.0';
 
 export class ApiError extends Error {

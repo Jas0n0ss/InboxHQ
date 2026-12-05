@@ -16,8 +16,7 @@ services:
     container_name: inboxhq-gateway
     restart: unless-stopped
     environment:
-      # 旧 .env 里的 CLOUD_MAIL_URL 继续有效
-      INBOXHQ_URL: ${INBOXHQ_URL:-${CLOUD_MAIL_URL:?请在 .env 里设置 INBOXHQ_URL}}
+      INBOXHQ_URL: ${INBOXHQ_URL:?请在 .env 里设置 INBOXHQ_URL}
       HOSTNAME_PUBLIC: ${MAIL_HOST:?请在 .env 里设置 MAIL_HOST}
       TLS_CERT: /certs/fullchain.pem
       TLS_KEY: /certs/privkey.pem

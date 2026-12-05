@@ -21,8 +21,8 @@ flowchart LR
         Cron["Scheduled task scheduled()<br/>daily at 03:00 UTC"]
     end
 
-    W --> D1[(D1<br/>cloud-mail-db)]
-    W --> R2[(R2<br/>cloud-mail-storage)]
+    W --> D1[(D1)]
+    W --> R2[(R2)]
     W -->|REST| Resend[Resend sending API]
     W -->|REST| AI[AI providers<br/>OpenAI / Claude / Gemini / DeepSeek / compatible APIs]
     Resend -->|SMTP| Rcpt[External recipient]

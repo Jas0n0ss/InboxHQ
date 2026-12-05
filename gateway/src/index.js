@@ -2,7 +2,7 @@
  * InboxHQ IMAP / SMTP 网关
  *
  * 环境变量：
- *   INBOXHQ_URL          Worker 地址（旧名 CLOUD_MAIL_URL 仍可用），例如 https://mail.msfts.org
+ *   INBOXHQ_URL          Worker 地址，例如 https://mail.msfts.org
  *   TLS_CERT / TLS_KEY   证书和私钥文件路径（PEM）。不设置则以明文端口运行，只用于本地开发
  *   IMAP_PORT            默认 993（无证书时 1143）
  *   SMTP_PORT            隐式 TLS 发信端口，默认 465（无证书时 1465）
@@ -33,7 +33,7 @@ const tlsOptions = certPath && keyPath ? { cert: fs.readFileSync(certPath), key:
 const host = process.env.BIND_HOST || (tlsOptions ? '0.0.0.0' : '127.0.0.1');
 const name = process.env.HOSTNAME_PUBLIC || process.env.HOSTNAME || 'localhost';
 
-if (!process.env.INBOXHQ_URL && !process.env.CLOUD_MAIL_URL) console.warn('[gateway] INBOXHQ_URL 未设置，默认 http://localhost:8787');
+if (!process.env.INBOXHQ_URL) console.warn('[gateway] INBOXHQ_URL 未设置，默认 http://localhost:8787');
 
 const servers = [];
 servers.push(startImap({ port: Number(process.env.IMAP_PORT || (tlsOptions ? 993 : 1143)), tlsOptions, host }));

@@ -77,6 +77,8 @@ See [docs/FEATURES.en.md](docs/FEATURES.en.md) for the full list.
   </tr>
 </table>
 
+<sub>Email addresses in the screenshots are pixelated.</sub>
+
 ## Architecture
 
 ```mermaid
