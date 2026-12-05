@@ -31,7 +31,7 @@
 | 垃圾邮件与安全 | 按 SPF / DKIM / DMARC 判定；拦截名单与安全发件人名单；可疑邮件禁用链接和图片 |
 | 邮件客户端 | 可选的 IMAP / SMTP 网关，在 Outlook、iPhone 邮件、Gmail App 里收发 |
 | R2 云盘 | 上传、管理、在线预览图片、PDF、Markdown、代码；文件直接作为附件发送 |
-| 服务监控 | D1、R2、MX、IMAP 网关与发信渠道的状态、延迟、最后检查；异常时自动由 `alert@` 发模板邮件给管理员 |
+| 服务监控 | D1、R2、MX、IMAP 网关、发信渠道与 AI 服务的状态、延迟、最后检查；异常时自动由 `alert@` 发模板邮件给管理员，支持测试告警 |
 | 外观 | 浅色、深色、跟随系统；10 款内置壁纸，可上传自己的图片 |
 | 账号 | 公开注册默认关闭，可在设置里开启并限定域名；PBKDF2 密码哈希、JWT 会话、可吊销的 API Key；TOTP 两步验证与一次性恢复码 |
 | 身份源 | 支持 Azure AD / Entra ID、Google Workspace、Keycloak、Okta 等 OIDC 登录与 LDAP 企业账号登录，首次登录可按邮箱自动建号 |

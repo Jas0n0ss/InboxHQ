@@ -4,10 +4,12 @@
  * 连续 3 次失败或恢复时，由 alert@<域名> 给管理员发模板化告警邮件。
  */
 import { connect } from 'cloudflare:sockets';
-import type { Address, Env } from '../env';
+import type { Env } from '../env';
 import { clientHost, PORTS } from '../routes/autoconfig';
+import { probeAIChannels } from './ai';
+import { adminRecipient, ensureAlertSender, primaryDomain, sendAdminAlert } from './admin-alert';
 import { sendEmail } from './sender';
-import { now, parseJSON, uid } from './util';
+import { now, parseJSON } from './util';
 
 export const HEALTH_KEY = 'gateway_health';
 export const SERVICE_KEY = 'service_health';
@@ -16,7 +18,7 @@ export const ALERT_AFTER = 3;
 export const REALERT_HOURS = 6;
 const PROBE_TIMEOUT_MS = 8_000;
 
-export type ServiceId = 'database' | 'storage' | 'routing' | 'gateway' | 'outbound';
+export type ServiceId = 'database' | 'storage' | 'routing' | 'gateway' | 'outbound' | 'ai';
 
 export interface ServiceState {
   id: ServiceId;
@@ -47,9 +49,10 @@ const LABELS: Record<ServiceId, string> = {
   routing: '邮件路由 MX',
   gateway: '收信网关 IMAP',
   outbound: '发信渠道 Resend',
+  ai: 'AI 服务',
 };
 
-const ORDER: ServiceId[] = ['database', 'storage', 'routing', 'gateway', 'outbound'];
+const ORDER: ServiceId[] = ['database', 'storage', 'routing', 'gateway', 'outbound', 'ai'];
 
 interface ProbeResult {
   ok: boolean;
@@ -88,20 +91,6 @@ export async function loadServiceSnapshot(env: Env): Promise<ServiceSnapshot> {
       return prev ? { ...freshService(id, parsed.checkedAt || now()), ...prev, id, label: LABELS[id] } : freshService(id);
     }),
   };
-}
-
-/** 主邮件域名；数据库里没有时按 MAIL_DOMAINS 自动补一条，保证 alert@ 地址可用 */
-export async function primaryDomain(env: Env): Promise<{ id: string; name: string } | null> {
-  const existing = await env.DB.prepare('SELECT id, name FROM domains WHERE is_active = 1 ORDER BY created_at LIMIT 1').first<{ id: string; name: string }>();
-  if (existing) return existing;
-
-  const name = (env.MAIL_DOMAINS || '').split(',')[0]?.trim().toLowerCase();
-  if (!name) return null;
-  const id = uid('dom');
-  await env.DB.prepare('INSERT OR IGNORE INTO domains (id, name, is_active, signature_html, created_at) VALUES (?, ?, 1, ?, ?)')
-    .bind(id, name, '', now())
-    .run();
-  return env.DB.prepare('SELECT id, name FROM domains WHERE name = ?').bind(name).first<{ id: string; name: string }>();
 }
 
 function elapsed(start: number): number {
@@ -174,6 +163,22 @@ async function probeGateway(env: Env): Promise<ProbeResult> {
   return error
     ? { ok: false, latencyMs: elapsed(start), error: `${host}:${PORTS.imap} ${error}` }
     : { ok: true, latencyMs: elapsed(start), error: null, detail: `${host}:${PORTS.imap}` };
+}
+
+/** AI 渠道：至少一个已配置渠道的模型列表接口可用，才算 AI 服务正常 */
+async function probeAI(env: Env): Promise<ProbeResult> {
+  try {
+    const result = await probeAIChannels(env);
+    if (result.skipped) return { ok: true, latencyMs: null, error: null, skipped: true, detail: result.detail };
+    return {
+      ok: result.ok > 0,
+      latencyMs: result.latencyMs,
+      error: result.ok > 0 ? null : result.detail,
+      detail: result.ok > 0 ? result.detail : undefined,
+    };
+  } catch (e) {
+    return { ok: false, latencyMs: null, error: `AI 渠道检查失败：${(e as Error).message}` };
+  }
 }
 
 async function probeOutbound(env: Env): Promise<ProbeResult> {
@@ -335,37 +340,6 @@ ${rows}
   return { subject, text: lines.join('\n'), html };
 }
 
-async function adminRecipient(env: Env): Promise<string | null> {
-  const configured = (env.ADMIN_EMAIL || '').trim().toLowerCase();
-  if (configured) return configured;
-  const row = await env.DB.prepare("SELECT email FROM users WHERE role = 'admin' AND is_active = 1 ORDER BY created_at LIMIT 1").first<{ email: string }>();
-  return row?.email ?? null;
-}
-
-/** 自动创建 alert@ 发件账号与邮箱；账号不可登录（is_active=0，密码哈希为占位符） */
-async function ensureAlertSender(env: Env, domain: { id: string; name: string }): Promise<Address> {
-  const address = `alert@${domain.name}`;
-  const user = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(address).first<{ id: string }>();
-  let userId = user?.id ?? null;
-  if (!userId) {
-    const t = now();
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO users (id, email, name, password_hash, role, is_active, token_version, created_at, updated_at)
-       VALUES (?, ?, ?, '!', 'member', 0, 0, ?, ?)`,
-    )
-      .bind(uid('usr'), address, `${env.APP_NAME || 'InboxHQ'} 监控`, t, t)
-      .run();
-    userId = (await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(address).first<{ id: string }>())?.id ?? null;
-  }
-  const mailbox = await env.DB.prepare('SELECT id FROM mailboxes WHERE address = ?').bind(address).first<{ id: string }>();
-  if (!mailbox) {
-    await env.DB.prepare('INSERT OR IGNORE INTO mailboxes (id, address, domain_id, display_name, user_id, is_shared, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)')
-      .bind(uid('mbx'), address, domain.id, `${env.APP_NAME || 'InboxHQ'} 监控`, userId, now())
-      .run();
-  }
-  return { name: `${env.APP_NAME || 'InboxHQ'} 监控`, address };
-}
-
 async function sendAlert(env: Env, snapshot: ServiceSnapshot, down: ServiceState[], recovered: ServiceState[], domain: { id: string; name: string }): Promise<void> {
   const to = await adminRecipient(env);
   if (!to) {
@@ -400,35 +374,6 @@ async function sendAlert(env: Env, snapshot: ServiceSnapshot, down: ServiceState
   });
 }
 
-/** 通用管理员告警：自动确保 alert@ 发件账号存在，供服务监控与 AI 故障通知共用 */
-export async function sendAdminAlert(
-  env: Env,
-  mail: { subject: string; text: string; html: string; tag: string; template: string },
-): Promise<boolean> {
-  const domain = await primaryDomain(env);
-  if (!domain) return false;
-  const to = await adminRecipient(env);
-  if (!to) return false;
-  const from = await ensureAlertSender(env, domain);
-  await sendEmail(env, {
-    from,
-    to: [{ name: '', address: to }],
-    cc: [],
-    bcc: [],
-    subject: mail.subject,
-    text: mail.text,
-    html: mail.html,
-    headers: {
-      'Auto-Submitted': 'auto-generated',
-      'X-InboxHQ-Alert': mail.tag,
-      'X-InboxHQ-Template': mail.template,
-      'X-Entity-Ref-ID': crypto.randomUUID(),
-    },
-    attachments: [],
-  });
-  return true;
-}
-
 /** 跑一轮检查；结果落库，满足条件时发告警或恢复邮件 */
 export async function checkServices(env: Env): Promise<ServiceSnapshot> {
   const previous = await loadServiceSnapshot(env);
@@ -440,6 +385,7 @@ export async function checkServices(env: Env): Promise<ServiceSnapshot> {
     probeRouting(env, domain),
     probeGateway(env),
     probeOutbound(env),
+    probeAI(env),
   ]);
 
   const at = now();

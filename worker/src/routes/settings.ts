@@ -3,7 +3,7 @@
  */
 import { Hono, type Context } from 'hono';
 import type { AppEnv } from '../env';
-import { chatWithFallback, envConfig, listModels, isProvider, PROVIDER_DEFAULTS, rowToConfig, type AIConfig } from '../lib/ai';
+import { chatWithFallback, envConfig, listModels, isProvider, renderAIFailoverEmail, PROVIDER_DEFAULTS, rowToConfig, type AIConfig } from '../lib/ai';
 import { currentUser, encryptionSecret, HttpError, requireAdmin } from '../lib/auth';
 import { encryptSecret, generateApiKey, hashPassword, maskKey, sha256Hex } from '../lib/crypto';
 import { accessibleMailboxes, createUserWithMailbox, sendableAddresses } from '../lib/db';
@@ -11,6 +11,7 @@ import { domainOf, isEmail, now, parseJSON, uid } from '../lib/util';
 import { deleteThreadPermanently } from './threads';
 import { retryFailedEmail } from '../lib/inbound';
 import { ALERT_AFTER, CHECK_INTERVAL_MINUTES, REALERT_HOURS, checkServices, loadServiceSnapshot } from '../lib/health';
+import { sendAdminAlert } from '../lib/admin-alert';
 import { getIdentityProvider, listIdentityProviders, publicIdentityConfig, readIdentityConfig, writeIdentityConfig } from '../lib/identity';
 import { ldapReachable } from '../lib/ldap';
 import { discover } from '../lib/oidc';
@@ -395,6 +396,30 @@ settings.get('/status', async (c) => {
 /** 管理员手动触发一次检查，结果与定时任务共用 */
 settings.post('/status/check', requireAdmin, async (c) => {
   return c.json(await checkServices(c.env));
+});
+
+/** 发送一封 AI 故障测试告警，验证 alert@ → ADMIN_EMAIL 的邮件链路 */
+settings.post('/status/test-alert', requireAdmin, async (c) => {
+  const user = currentUser(c);
+  const mail = renderAIFailoverEmail({
+    appName: c.env.APP_NAME || 'InboxHQ',
+    at: Date.now(),
+    failures: [
+      {
+        name: 'Google Gemini',
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        error: 'User location is not supported for the API use.（测试告警，并非真实故障）',
+      },
+    ],
+    used: { name: 'OpenAI', provider: 'openai', model: 'gpt-4o-mini' },
+    action: '测试告警',
+    userEmail: user.email,
+    test: true,
+  });
+  const ok = await sendAdminAlert(c.env, { ...mail, tag: 'test-alert', template: 'ai-failover-v1' });
+  if (!ok) throw new HttpError(500, '没有可用的管理员收件人或发件域名');
+  return c.json({ ok: true });
 });
 
 // ================= 签名 =================

@@ -115,8 +115,9 @@ Entry point: Settings → Mail clients (邮件客户端). Deploy the `gateway/` 
 
 Settings → Service status.
 
-- **Overview**: status, latency and last check for D1, R2, the primary domain's MX records, the IMAP gateway and the Resend sending provider. Checks run every 5 minutes and the page refreshes every 30 seconds.
+- **Overview**: status, latency and last check for D1, R2, the primary domain's MX records, the IMAP gateway, the Resend sending provider and the AI service. The AI probe checks each enabled channel's model-list endpoint and is healthy when at least one channel works. Checks run every 5 minutes and the page refreshes every 30 seconds.
 - **Check now**: admins can run a check immediately; it shares the same state as the scheduled job.
+- **Test alert**: admins can send a test `ai-failover-v1` email marked as a test to verify the `alert@` → `ADMIN_EMAIL` delivery path.
 - **Alerts**: after 3 consecutive failures, `alert@<primary domain>` emails `ADMIN_EMAIL` (default `admin@<domain>`); a recovery email follows when the service is back, and the same incident is not re-sent within 6 hours.
 - **Sender account**: the `alert@` user and mailbox are created automatically on the first alert; the account cannot sign in and only sends monitoring mail.
 - **Built-in template**: `service-alert-v1` is applied automatically with every service's state, latency, last check, failure count and error.

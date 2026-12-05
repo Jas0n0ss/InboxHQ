@@ -1,4 +1,4 @@
-import { Activity, RefreshCw } from 'lucide-react';
+import { Activity, BellRing, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Spinner, useAsync, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -37,6 +37,7 @@ export function ServiceStatus() {
   const { user } = useApp();
   const { data, reload } = useAsync(() => api.get<StatusData>('/settings/status'), []);
   const [checking, setChecking] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => reload(), 30_000);
@@ -54,6 +55,19 @@ export function ServiceStatus() {
       toast((e as Error).message, 'error');
     } finally {
       setChecking(false);
+    }
+  }
+
+  async function sendTestAlert() {
+    if (!confirm('发送一封测试告警到管理员邮箱？邮件会标注「测试」，不影响真实 AI 请求。')) return;
+    setSendingTest(true);
+    try {
+      await api.post('/settings/status/test-alert');
+      toast('测试告警已发送', 'success');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setSendingTest(false);
     }
   }
 
@@ -83,9 +97,14 @@ export function ServiceStatus() {
             </div>
           </div>
           {user?.role === 'admin' && (
-            <button className="btn btn-secondary !h-8" onClick={runCheck} disabled={checking}>
-              {checking ? <Spinner size={13} /> : <RefreshCw size={13} />} 立即检测
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button className="btn btn-secondary !h-8" onClick={sendTestAlert} disabled={sendingTest}>
+                {sendingTest ? <Spinner size={13} /> : <BellRing size={13} />} 测试告警
+              </button>
+              <button className="btn btn-secondary !h-8" onClick={runCheck} disabled={checking}>
+                {checking ? <Spinner size={13} /> : <RefreshCw size={13} />} 立即检测
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -143,7 +162,7 @@ export function ServiceStatus() {
         <div className="mb-1 flex items-center gap-1.5 font-medium">
           <Activity size={13} /> 检查项说明
         </div>
-        D1 用一次查询测延迟；R2 读一个固定对象名验证桶可用；MX 通过 Cloudflare DNS over HTTPS 查询主域名；IMAP 网关连 993 端口读问候语；发信渠道调用 Resend 的域名接口。任一项超时按失败计。
+        D1 用一次查询测延迟；R2 读一个固定对象名验证桶可用；MX 通过 Cloudflare DNS over HTTPS 查询主域名；IMAP 网关连 993 端口读问候语；发信渠道调用 Resend 的域名接口；AI 用每个已启用渠道的模型列表接口探测，至少一个渠道可用才算正常。任一项超时按失败计。
       </div>
     </>
   );

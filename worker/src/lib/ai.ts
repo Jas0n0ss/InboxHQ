@@ -6,7 +6,7 @@ import { encryptionSecret, HttpError } from './auth';
 import { decryptSecret } from './crypto';
 import { getSetting, setSetting } from './db';
 import { parseJSON } from './util';
-import { sendAdminAlert } from './health';
+import { sendAdminAlert } from './admin-alert';
 
 export type AIProvider = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'openai_compatible';
 
@@ -187,16 +187,20 @@ export function renderAIFailoverEmail(input: {
   used: { name: string; provider: string; model: string } | null;
   action?: string;
   userEmail?: string;
+  /** 测试告警：主题和正文会明确标注，避免被当成真实故障 */
+  test?: boolean;
 }): { subject: string; text: string; html: string } {
-  const { appName, at, failures, used, action, userEmail } = input;
+  const { appName, at, failures, used, action, userEmail, test } = input;
   const names = failures.map((item) => item.name).join('、');
-  const subject = used
-    ? `[${appName}] AI 渠道故障，已切换：${names} → ${used.name}`
-    : `[${appName}] AI 渠道全部不可用：${names}`;
+  const prefix = test ? '[测试] ' : '';
+  const subject = `${prefix}${
+    used ? `[${appName}] AI 渠道故障，已切换：${names} → ${used.name}` : `[${appName}] AI 渠道全部不可用：${names}`
+  }`;
 
   const lines = [
     `${appName} AI 渠道监控`,
     `时间：${stamp(at)}`,
+    test ? '这是一封测试告警，用于验证 alert@ 发件与管理员收件链路，不会影响真实 AI 请求。' : '',
     action ? `动作：${action}` : '',
     userEmail ? `请求账号：${userEmail}` : '',
     '',
@@ -226,7 +230,7 @@ export function renderAIFailoverEmail(input: {
   <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e8e8ed;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#1d1d1f;">
     <div style="padding:18px 20px;border-bottom:1px solid #e8e8ed;border-left:4px solid ${used ? '#ff9f0a' : '#d70015'};">
       <div style="font-size:12px;color:#86868b;letter-spacing:.04em;">${esc(appName)} AI 渠道监控</div>
-      <h1 style="margin:6px 0 0;font-size:19px;">${used ? '渠道故障，已自动切换' : '所有 AI 渠道不可用'}</h1>
+      <h1 style="margin:6px 0 0;font-size:19px;">${test ? '测试告警：' : ''}${used ? '渠道故障，已自动切换' : '所有 AI 渠道不可用'}</h1>
       <div style="margin-top:6px;font-size:13px;color:#6e6e73;">${stamp(at)}</div>
     </div>
     <div style="padding:16px 20px;font-size:13px;line-height:1.6;">
@@ -308,6 +312,45 @@ export async function withAIFallback<T>(
 
   await notifyAIFailover(env, failures, null, context).catch((e) => console.error('ai failover alert failed', e));
   throw failures[failures.length - 1]?.error ?? new HttpError(502, 'AI 请求失败');
+}
+
+/** 健康检查：探测所有已启用渠道的模型列表接口；至少一个可用才算 AI 服务正常 */
+export async function probeAIChannels(env: Env): Promise<{
+  configured: number;
+  ok: number;
+  latencyMs: number | null;
+  detail: string;
+  skipped: boolean;
+}> {
+  const { results } = await env.DB.prepare('SELECT * FROM ai_configs WHERE is_enabled = 1 LIMIT 20').all<AIConfigRow>();
+  const configs: AIConfig[] = [];
+  for (const row of results) configs.push(await rowToConfig(env, row));
+  const fromEnv = envConfig(env);
+  if (fromEnv) configs.push(fromEnv);
+  if (!configs.length) return { configured: 0, ok: 0, latencyMs: null, detail: '未配置 AI 渠道', skipped: true };
+
+  const started = performance.now();
+  const checks = await Promise.all(
+    configs.map(async (cfg) => {
+      const begin = performance.now();
+      try {
+        await listModels(cfg);
+        return { ok: true, latency: Math.round(performance.now() - begin), error: '' };
+      } catch (e) {
+        return { ok: false, latency: 0, error: `${cfg.name}: ${(e as Error).message.replace(/\s+/g, ' ').slice(0, 100)}` };
+      }
+    }),
+  );
+  const healthy = checks.filter((item) => item.ok);
+  return {
+    configured: configs.length,
+    ok: healthy.length,
+    latencyMs: healthy.length ? Math.min(...healthy.map((item) => item.latency)) : Math.round(performance.now() - started),
+    detail: healthy.length
+      ? `${healthy.length}/${configs.length} 个渠道可用`
+      : checks.filter((item) => item.error).map((item) => item.error).join('；'),
+    skipped: false,
+  };
 }
 
 function trimSlash(s: string): string {
@@ -427,6 +470,7 @@ async function fetchModels(cfg: AIConfig): Promise<RawModel[]> {
     const base = trimSlash(cfg.baseUrl).replace(/\/v1$/, '');
     const res = await fetch(`${base}/v1/models?limit=1000`, {
       headers: { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' },
+      signal: AbortSignal.timeout(15_000),
     });
     const data = await parse(res, cfg);
     return ((data.data as { id: string; created_at?: string }[]) || []).map((m) => ({
@@ -435,13 +479,13 @@ async function fetchModels(cfg: AIConfig): Promise<RawModel[]> {
     }));
   }
   if (cfg.provider === 'gemini') {
-    const res = await fetch(`${trimSlash(cfg.baseUrl)}/models?pageSize=1000`, { headers: { 'x-goog-api-key': cfg.apiKey } });
+    const res = await fetch(`${trimSlash(cfg.baseUrl)}/models?pageSize=1000`, { headers: { 'x-goog-api-key': cfg.apiKey }, signal: AbortSignal.timeout(15_000) });
     const data = await parse(res, cfg);
     return ((data.models as { name: string; supportedGenerationMethods?: string[] }[]) || [])
       .filter((m) => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
       .map((m) => ({ id: m.name.replace(/^models\//, ''), created: 0 }));
   }
-  const res = await fetch(`${trimSlash(cfg.baseUrl)}/models`, { headers: { Authorization: `Bearer ${cfg.apiKey}` } });
+  const res = await fetch(`${trimSlash(cfg.baseUrl)}/models`, { headers: { Authorization: `Bearer ${cfg.apiKey}` }, signal: AbortSignal.timeout(15_000) });
   const data = await parse(res, cfg);
   return ((data.data as { id: string; created?: number }[]) || []).map((m) => ({ id: m.id, created: m.created || 0 }));
 }
