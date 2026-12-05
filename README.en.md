@@ -33,6 +33,7 @@ The web interface is in Chinese. The English docs give each menu path in English
 | Spam and security | Verdicts based on SPF / DKIM / DMARC; block list and safe senders; links and images disabled in suspicious mail |
 | Mail clients | Optional IMAP / SMTP gateway for Outlook, iPhone Mail and the Gmail app |
 | R2 drive | Upload, manage and preview images, PDF, Markdown and code; send files as attachments |
+| Service status | Status, latency and last check for D1, R2, MX, the IMAP gateway and the sending provider; automatic templated alerts from `alert@` to the admin |
 | Appearance | Light, dark or follow the system; 10 built-in wallpapers, or upload your own |
 | Accounts | Public sign-up is off by default and can be turned on in Settings for chosen domains; PBKDF2 password hashes, JWT sessions, revocable API keys; TOTP two-step verification with one-time recovery codes |
 

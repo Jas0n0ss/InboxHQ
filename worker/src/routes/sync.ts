@@ -20,7 +20,7 @@ import type { Address, AppEnv, AuthUser, Env } from '../env';
 import { currentUser, HttpError } from '../lib/auth';
 import { accessibleMailboxes, inClause, loadBody, storeBody, type MailboxRow } from '../lib/db';
 import { buildMime } from '../lib/mime';
-import { HEALTH_KEY } from '../lib/monitor';
+import { HEALTH_KEY } from '../lib/health';
 import { findOrCreateThread, refreshThread } from '../lib/threads';
 import { htmlToText, now, parseJSON, preview, safeFilename, stripMsgId, uid } from '../lib/util';
 import { clientHost, mobileconfig, PORTS } from './autoconfig';

@@ -10,7 +10,7 @@ import type { AppEnv, Env } from './env';
 import { HttpError, requireAuth } from './lib/auth';
 import { ensureBootstrap } from './lib/db';
 import { handleEmail } from './lib/inbound';
-import { checkGateway } from './lib/monitor';
+import { checkServices } from './lib/health';
 import { flushOutbox } from './lib/outbox';
 import aiRoutes from './routes/ai';
 import authRoutes from './routes/auth';
@@ -91,7 +91,7 @@ export default {
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (event.cron === '* * * * *') {
       ctx.waitUntil(flushOutbox(env).catch((e) => console.error('outbox failed', e)));
-      if (new Date(event.scheduledTime).getUTCMinutes() % 5 === 0) ctx.waitUntil(checkGateway(env).catch((e) => console.error('gateway check failed', e)));
+      if (new Date(event.scheduledTime).getUTCMinutes() % 5 === 0) ctx.waitUntil(checkServices(env).catch((e) => console.error('service check failed', e)));
       return;
     }
     ctx.waitUntil(

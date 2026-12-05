@@ -628,7 +628,7 @@ openssl s_client -connect imap.msfts.org:993 -servername imap.msfts.org </dev/nu
 docker compose exec certbot certbot renew --dry-run
 ```
 
-**健康检查与告警。** 镜像自带 Docker 健康检查，每分钟在容器里连一次 IMAP 端口，`docker compose ps` 能看到 `healthy` / `unhealthy`。Worker 每 5 分钟从外网连一次 `MAIL_CLIENT_HOST:993`，连续 3 次连不上就给 `ADMIN_EMAIL` 发告警邮件，恢复后再发一封；管理员在「设置 → 邮件客户端」顶部能看到当前状态。
+**健康检查与告警。** 镜像自带 Docker 健康检查，每分钟在容器里连一次 IMAP 端口，`docker compose ps` 能看到 `healthy` / `unhealthy`。Worker 每 5 分钟检查一轮核心服务：D1、R2、主域名 MX、`MAIL_CLIENT_HOST:993` 和 Resend。任一服务连续 3 次失败后，由自动创建的 `alert@<主域名>` 给 `ADMIN_EMAIL` 发模板邮件（`service-alert-v1`），恢复后再发一封，同一故障 6 小时内不重复。管理员在「设置 → 服务状态」能看到每项的状态、延迟和最后检查时间，也可以手动触发一次检查。
 
 **更新网关镜像。** 手动更新：
 

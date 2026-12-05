@@ -110,6 +110,16 @@ Entry point: Settings → Mail clients (邮件客户端). Deploy the `gateway/` 
 - The settings page has manual steps for iPhone, Mac Mail, Outlook desktop and mobile, the Gmail app and Thunderbird, with the server and user name already filled in.
 - New mail is pushed within about 5 seconds. Read, starred, move and delete sync both ways. Mail sent from a client appears in Sent.
 
+## Service status and alerts
+
+Settings → Service status.
+
+- **Overview**: status, latency and last check for D1, R2, the primary domain's MX records, the IMAP gateway and the Resend sending provider. Checks run every 5 minutes and the page refreshes every 30 seconds.
+- **Check now**: admins can run a check immediately; it shares the same state as the scheduled job.
+- **Alerts**: after 3 consecutive failures, `alert@<primary domain>` emails `ADMIN_EMAIL` (default `admin@<domain>`); a recovery email follows when the service is back, and the same incident is not re-sent within 6 hours.
+- **Sender account**: the `alert@` user and mailbox are created automatically on the first alert; the account cannot sign in and only sends monitoring mail.
+- **Built-in template**: `service-alert-v1` is applied automatically with every service's state, latency, last check, failure count and error.
+
 ## Appearance
 
 Entry point: Settings → General (通用).

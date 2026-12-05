@@ -10,6 +10,7 @@ import { accessibleMailboxes, createUserWithMailbox, sendableAddresses } from '.
 import { domainOf, isEmail, now, parseJSON, uid } from '../lib/util';
 import { deleteThreadPermanently } from './threads';
 import { retryFailedEmail } from '../lib/inbound';
+import { ALERT_AFTER, CHECK_INTERVAL_MINUTES, REALERT_HOURS, checkServices, loadServiceSnapshot } from '../lib/health';
 import { getRegistration, saveRegistration } from '../lib/registration';
 import { autoReplyKey, type AutoReply, type RuleAction, type RuleCond } from '../lib/rules';
 import { addRule, getJunkSettings, listRules, saveJunkSettings, type JunkSettings } from '../lib/security';
@@ -263,6 +264,32 @@ settings.delete('/users/:id', requireAdmin, async (c) => {
   if (c.req.param('id') === me.id) throw new HttpError(400, '不能删除自己');
   await c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(c.req.param('id')).run();
   return c.json({ ok: true });
+});
+
+// ================= 服务状态 =================
+
+settings.get('/status', async (c) => {
+  const snapshot = await loadServiceSnapshot(c.env);
+  // 只读查询，不在 GET 里创建域名；发件地址按主域名或 MAIL_DOMAINS 推导
+  const row = await c.env.DB.prepare('SELECT name FROM domains WHERE is_active = 1 ORDER BY created_at LIMIT 1').first<{ name: string }>();
+  const domain = row?.name || (c.env.MAIL_DOMAINS || '').split(',')[0]?.trim() || null;
+  return c.json({
+    ...snapshot,
+    alert: {
+      from: domain ? `alert@${domain}` : null,
+      to: (c.env.ADMIN_EMAIL || '').trim() || null,
+    },
+    policy: {
+      intervalMinutes: CHECK_INTERVAL_MINUTES,
+      alertAfter: ALERT_AFTER,
+      cooldownHours: REALERT_HOURS,
+    },
+  });
+});
+
+/** 管理员手动触发一次检查，结果与定时任务共用 */
+settings.post('/status/check', requireAdmin, async (c) => {
+  return c.json(await checkServices(c.env));
 });
 
 // ================= 签名 =================

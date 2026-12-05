@@ -1,4 +1,4 @@
-import { AtSign, Bot, Filter, Globe, KeyRound, LockKeyhole, Palette, PenSquare, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import { Activity, AtSign, Bot, Filter, Globe, KeyRound, LockKeyhole, Palette, PenSquare, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { navigate } from '../lib/router';
 import { useApp } from '../lib/store';
@@ -13,6 +13,7 @@ import { UsersAdmin } from './settings/Users';
 import { ApiKeys } from './settings/ApiKeys';
 import { MailClients } from './settings/Clients';
 import { MfaSettings } from './settings/Mfa';
+import { ServiceStatus } from './settings/Status';
 
 type Tab = {
   id: string;
@@ -30,6 +31,7 @@ const TABS: Tab[] = [
   { id: 'rules', label: '规则与自动回复', desc: '收件规则与休假自动回复', icon: <Filter size={16} />, group: 'account' },
   { id: 'junk', label: '垃圾邮件与安全', desc: '拦截名单、安全发件人与保留策略', icon: <ShieldCheck size={16} />, group: 'account' },
   { id: 'mfa', label: '两步验证', desc: '登录时的第二步验证与恢复码', icon: <LockKeyhole size={16} />, group: 'account' },
+  { id: 'status', label: '服务状态', desc: '核心服务的健康检查、延迟与告警', icon: <Activity size={16} />, group: 'account' },
   { id: 'clients', label: '邮件客户端', desc: 'IMAP / SMTP 地址与客户端配置', icon: <Smartphone size={16} />, group: 'account' },
   { id: 'apikeys', label: 'API Key', desc: '脚本与第三方程序的调用凭据', icon: <KeyRound size={16} />, group: 'account' },
   { id: 'users', label: '用户', desc: '成员、角色与账号状态', icon: <Users size={16} />, group: 'admin', admin: true },
@@ -132,6 +134,7 @@ export default function Settings({ tab }: { tab: string }) {
             {current === 'rules' && <RulesSettings />}
             {current === 'junk' && <JunkSettings />}
             {current === 'mfa' && <MfaSettings />}
+            {current === 'status' && <ServiceStatus />}
             {current === 'domains' && <Domains />}
             {current === 'mailboxes' && <Mailboxes />}
             {current === 'users' && <UsersAdmin />}
