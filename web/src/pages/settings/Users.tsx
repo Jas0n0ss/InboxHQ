@@ -4,6 +4,7 @@ import { Field, Modal, Segmented, Spinner, Switch, useAsync, useToast } from '..
 import { api, downloadFile } from '../../lib/api';
 import { formatTime } from '../../lib/format';
 import { useApp } from '../../lib/store';
+import { IdentityProviders } from './Identity';
 import { Group, Row } from './shared';
 
 interface UserRow {
@@ -14,6 +15,7 @@ interface UserRow {
   is_active: number;
   last_login_at: number | null;
   mfa_enabled: number;
+  idp_name: string | null;
 }
 
 function RegistrationSettings() {
@@ -139,6 +141,7 @@ export function UsersAdmin() {
 
   return (
     <>
+      <IdentityProviders />
       <FailedMail />
       <RegistrationSettings />
       <Group
@@ -165,6 +168,7 @@ export function UsersAdmin() {
                   <span className={`badge ${u.role === 'admin' ? 'badge-accent' : ''}`}>{u.role === 'admin' ? '管理员' : '成员'}</span>
                   {!u.is_active && <span className="badge !text-danger">已停用</span>}
                   {!!u.mfa_enabled && <span className="badge">两步验证</span>}
+                  {u.idp_name && <span className="badge">来自 {u.idp_name}</span>}
                   {u.id === me?.id && <span className="badge">我</span>}
                 </span>
               }

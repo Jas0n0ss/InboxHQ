@@ -36,6 +36,7 @@ The web interface is in Chinese. The English docs give each menu path in English
 | Service status | Status, latency and last check for D1, R2, MX, the IMAP gateway and the sending provider; automatic templated alerts from `alert@` to the admin |
 | Appearance | Light, dark or follow the system; 10 built-in wallpapers, or upload your own |
 | Accounts | Public sign-up is off by default and can be turned on in Settings for chosen domains; PBKDF2 password hashes, JWT sessions, revocable API keys; TOTP two-step verification with one-time recovery codes |
+| Identity providers | OIDC sign-in for Azure AD / Entra ID, Google Workspace, Keycloak and Okta, plus LDAP corporate accounts; accounts can be provisioned on first sign-in |
 
 See [docs/FEATURES.en.md](docs/FEATURES.en.md) for the full list.
 

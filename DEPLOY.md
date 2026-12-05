@@ -806,6 +806,30 @@ docker compose logs --tail 50 | grep auth
 [auth] failed user="admin@msfts.org" ip=203.0.113.5: password is not a client password (cm_...), length 14 (1/5)
 ```
 
+## 8. 企业身份源（OIDC / LDAP）
+
+入口：设置 → 用户 → 企业身份源（仅管理员）。先执行 `npm run db:migrate:remote` 应用 `0011_identity.sql`。
+
+### 8.1 Azure AD / Entra ID（OIDC）
+
+1. 在 Entra 管理中心注册应用，平台选 **Web**。
+2. Redirect URI 填 `https://<你的域名>/api/auth/oidc/<身份源 ID>/callback`。身份源 ID 在保存后打开「编辑」可见，界面提供复制按钮。
+3. 在 InboxHQ 添加身份源：类型选 OIDC，Discovery URL 用 `https://login.microsoftonline.com/<tenant-id>/v2.0/.well-known/openid-configuration`，填 Client ID 与 Client Secret。
+4. 点「测试」确认 Discovery 正常，再让成员从登录页的「公司 Azure AD」入口登录。首次登录按 IdP 返回的邮箱自动建号；邮箱域名必须是已启用的邮件域名。
+
+Google Workspace、Keycloak、Okta 的流程相同，只是 Discovery URL 与回调地址的注册位置不同。
+
+### 8.2 LDAP
+
+- 地址用 `ldaps://host:636`；Worker 直接通过 TLS 连接，不支持 StartTLS。`ldap://` 仅建议在可信内网使用。
+- Worker 的 TLS 使用公共信任链，内网自签 CA 无法通过校验；这类环境请换成公开证书，或只在可信内网用 `ldap://`。
+- Bind DN 模板用 `{username}` 占位。AD 可用 `{username}@corp.example.com`；OpenLDAP 可用 `uid={username},ou=people,dc=example,dc=com`。
+- 用户只输入用户名时，用「邮箱后缀」补成完整邮箱；留空则必须输入完整邮箱。
+- 登录只做简单绑定，不搜索目录；用户改名、OU 迁移后需要同步调整模板。
+- 点「测试」只会建立 TLS 连接并尝试匿名绑定：返回成功或错误码 49 都说明网络可达。
+
+> 企业登录不经过本地密码与本地两步验证；若需要 MFA，请在 Azure AD / LDAP 侧配置。本地密码登录仍然保留，可作为应急入口。
+
 ## 常见问题
 
 **收不到邮件**：确认 Email Routing 已启用、Catch-all 或地址规则指向 `inboxhq` Worker；在 Worker 的 Observability 日志里查看 `email` 事件。收件地址没有对应邮箱时，按 `UNKNOWN_RECIPIENT_POLICY` 投递给管理员或退信。

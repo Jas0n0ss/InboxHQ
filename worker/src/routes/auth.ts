@@ -8,6 +8,7 @@ import { bump, clearLimit, isLimited } from '../lib/ratelimit';
 import { issueSession } from '../lib/session';
 import { now } from '../lib/util';
 import mfaRoutes, { issueMfaChallenge } from './mfa';
+import ssoRoutes from './sso';
 
 const auth = new Hono<AppEnv>();
 
@@ -115,5 +116,6 @@ auth.patch('/profile', requireAuth, async (c) => {
 });
 
 auth.route('/mfa', mfaRoutes);
+auth.route('/', ssoRoutes);
 
 export default auth;

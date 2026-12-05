@@ -34,6 +34,7 @@
 | 服务监控 | D1、R2、MX、IMAP 网关与发信渠道的状态、延迟、最后检查；异常时自动由 `alert@` 发模板邮件给管理员 |
 | 外观 | 浅色、深色、跟随系统；10 款内置壁纸，可上传自己的图片 |
 | 账号 | 公开注册默认关闭，可在设置里开启并限定域名；PBKDF2 密码哈希、JWT 会话、可吊销的 API Key；TOTP 两步验证与一次性恢复码 |
+| 身份源 | 支持 Azure AD / Entra ID、Google Workspace、Keycloak、Okta 等 OIDC 登录与 LDAP 企业账号登录，首次登录可按邮箱自动建号 |
 
 完整功能说明见 [docs/FEATURES.md](docs/FEATURES.md)。
 

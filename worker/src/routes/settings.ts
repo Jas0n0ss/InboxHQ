@@ -11,6 +11,9 @@ import { domainOf, isEmail, now, parseJSON, uid } from '../lib/util';
 import { deleteThreadPermanently } from './threads';
 import { retryFailedEmail } from '../lib/inbound';
 import { ALERT_AFTER, CHECK_INTERVAL_MINUTES, REALERT_HOURS, checkServices, loadServiceSnapshot } from '../lib/health';
+import { getIdentityProvider, listIdentityProviders, publicIdentityConfig, readIdentityConfig, writeIdentityConfig } from '../lib/identity';
+import { ldapReachable } from '../lib/ldap';
+import { discover } from '../lib/oidc';
 import { getRegistration, saveRegistration } from '../lib/registration';
 import { autoReplyKey, type AutoReply, type RuleAction, type RuleCond } from '../lib/rules';
 import { addRule, getJunkSettings, listRules, saveJunkSettings, type JunkSettings } from '../lib/security';
@@ -197,11 +200,113 @@ settings.patch('/registration', requireAdmin, async (c) => {
   return c.json(await getRegistration(c.env));
 });
 
+// ================= 身份源 =================
+
+function normalizeIdentityConfig(kind: 'oidc' | 'ldap', raw: Record<string, unknown>, existingSecret = '') {
+  if (kind === 'oidc') {
+    const discoveryUrl = String(raw.discoveryUrl || '').trim();
+    const clientId = String(raw.clientId || '').trim();
+    const clientSecret = String(raw.clientSecret || '').trim() || existingSecret;
+    if (!/^https:\/\//.test(discoveryUrl)) throw new HttpError(400, 'Discovery URL 必须是 https 地址');
+    if (!clientId) throw new HttpError(400, '请填写 Client ID');
+    if (!clientSecret) throw new HttpError(400, '请填写 Client Secret');
+    return {
+      discoveryUrl,
+      clientId,
+      clientSecret,
+      scopes: String(raw.scopes || 'openid profile email').trim(),
+      emailClaim: String(raw.emailClaim || '').trim(),
+      autoCreate: raw.autoCreate !== false,
+    };
+  }
+  const url = String(raw.url || '').trim();
+  const bindDnTemplate = String(raw.bindDnTemplate || '').trim();
+  if (!/^ldaps?:\/\//i.test(url)) throw new HttpError(400, 'LDAP 地址必须以 ldap:// 或 ldaps:// 开头');
+  if (!bindDnTemplate.includes('{username}')) throw new HttpError(400, 'Bind DN 模板必须包含 {username}');
+  return {
+    url,
+    bindDnTemplate,
+    emailDomain: String(raw.emailDomain || '').trim().toLowerCase(),
+    autoCreate: raw.autoCreate !== false,
+  };
+}
+
+settings.get('/identity', requireAdmin, async (c) => {
+  const rows = await listIdentityProviders(c.env);
+  const providers = [];
+  for (const row of rows) {
+    const config = await readIdentityConfig(c.env, row);
+    providers.push({
+      id: row.id,
+      kind: row.kind,
+      name: row.name,
+      enabled: !!row.enabled,
+      config: publicIdentityConfig(row, config),
+      created_at: row.created_at,
+    });
+  }
+  return c.json({ providers });
+});
+
+settings.post('/identity', requireAdmin, async (c) => {
+  const body = await c.req.json<{ kind?: 'oidc' | 'ldap'; name?: string; config?: Record<string, unknown> }>();
+  const kind = body.kind;
+  if (kind !== 'oidc' && kind !== 'ldap') throw new HttpError(400, '身份源类型必须是 oidc 或 ldap');
+  const name = (body.name || '').trim().slice(0, 60);
+  if (!name) throw new HttpError(400, '请填写名称');
+  const config = normalizeIdentityConfig(kind, body.config || {});
+  const id = uid('idp');
+  const t = now();
+  const stored = await writeIdentityConfig(c.env, { ...config, kind } as never);
+  await c.env.DB.prepare('INSERT INTO identity_providers (id, kind, name, enabled, config, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)')
+    .bind(id, kind, name, stored, t, t)
+    .run();
+  return c.json({ ok: true, id });
+});
+
+settings.patch('/identity/:id', requireAdmin, async (c) => {
+  const row = await getIdentityProvider(c.env, c.req.param('id'));
+  if (!row) throw new HttpError(404, '身份源不存在');
+  const body = await c.req.json<{ name?: string; enabled?: boolean; config?: Record<string, unknown> }>();
+  const current = await readIdentityConfig(c.env, row);
+  const merged = { ...(current as unknown as Record<string, unknown>), ...(body.config || {}) };
+  if (row.kind === 'oidc' && !String(body.config?.clientSecret || '').trim()) merged.clientSecret = (current as { clientSecret?: string }).clientSecret || '';
+  const config = normalizeIdentityConfig(row.kind, merged);
+  const stored = await writeIdentityConfig(c.env, { ...config, kind: row.kind } as never);
+  await c.env.DB.prepare('UPDATE identity_providers SET name = COALESCE(?, name), enabled = COALESCE(?, enabled), config = ?, updated_at = ? WHERE id = ?')
+    .bind(body.name?.trim().slice(0, 60) || null, body.enabled === undefined ? null : body.enabled ? 1 : 0, stored, now(), row.id)
+    .run();
+  return c.json({ ok: true });
+});
+
+settings.delete('/identity/:id', requireAdmin, async (c) => {
+  await c.env.DB.prepare('DELETE FROM identity_providers WHERE id = ?').bind(c.req.param('id')).run();
+  return c.json({ ok: true });
+});
+
+settings.post('/identity/:id/test', requireAdmin, async (c) => {
+  const row = await getIdentityProvider(c.env, c.req.param('id'));
+  if (!row) throw new HttpError(404, '身份源不存在');
+  const config = await readIdentityConfig(c.env, row);
+  try {
+    if (row.kind === 'oidc') {
+      const discovery = await discover(config as { discoveryUrl: string });
+      return c.json({ ok: true, detail: `Discovery 正常：${discovery.issuer}` });
+    }
+    const result = await ldapReachable((config as { url: string }).url);
+    return c.json(result);
+  } catch (e) {
+    return c.json({ ok: false, detail: (e as Error).message });
+  }
+});
+
 settings.get('/users', requireAdmin, async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT id, email, name, role, default_from, is_active, last_login_at, created_at,
-       EXISTS(SELECT 1 FROM user_mfa m WHERE m.user_id = users.id AND m.enabled = 1) AS mfa_enabled
-     FROM users ORDER BY created_at`,
+    `SELECT u.id, u.email, u.name, u.role, u.default_from, u.is_active, u.last_login_at, u.created_at,
+       p.name AS idp_name,
+       EXISTS(SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled = 1) AS mfa_enabled
+     FROM users u LEFT JOIN identity_providers p ON p.id = u.idp_id
+     ORDER BY u.created_at`,
   ).all();
   return c.json({ users: results });
 });

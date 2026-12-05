@@ -1,8 +1,8 @@
-import { AtSign, Lock, Mail, ShieldCheck, User } from 'lucide-react';
+import { AtSign, Building2, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/store';
-import { Spinner } from '../components/ui';
+import { Field, Modal, Spinner } from '../components/ui';
 
 export default function Login() {
   const { login, appName } = useApp();
@@ -19,6 +19,12 @@ export default function Login() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState(false);
+  const [providers, setProviders] = useState<{ id: string; name: string; kind: 'oidc' | 'ldap' }[]>([]);
+  const [ldapProvider, setLdapProvider] = useState<{ id: string; name: string } | null>(null);
+  const [ldapUser, setLdapUser] = useState('');
+  const [ldapPass, setLdapPass] = useState('');
+  const [ldapError, setLdapError] = useState('');
+  const [ldapBusy, setLdapBusy] = useState(false);
 
   useEffect(() => {
     api
@@ -28,7 +34,46 @@ export default function Login() {
         if (r.domains.length) setDomain(r.domains[0]);
       })
       .catch(() => setReg(null));
+    api
+      .get<{ providers: { id: string; name: string; kind: 'oidc' | 'ldap' }[] }>('/auth/providers')
+      .then((r) => setProviders(r.providers))
+      .catch(() => setProviders([]));
   }, []);
+
+  // OIDC 回调会带 ?sso=code 或 ?sso_error=... 回来，交换成会话后清掉查询串
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ssoError = params.get('sso_error');
+    const ssoCode = params.get('sso');
+    if (!ssoError && !ssoCode) return;
+    window.history.replaceState(null, '', `${window.location.pathname}#/login`);
+    if (ssoError) {
+      setError(ssoError);
+      return;
+    }
+    setBusy(true);
+    api
+      .post<{ token: string }>('/auth/sso/exchange', { code: ssoCode })
+      .then((r) => login(r.token))
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setBusy(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function ldapLogin(e: FormEvent) {
+    e.preventDefault();
+    if (!ldapProvider) return;
+    setLdapError('');
+    setLdapBusy(true);
+    try {
+      const r = await api.post<{ token: string }>('/auth/ldap/login', { providerId: ldapProvider.id, username: ldapUser, password: ldapPass });
+      await login(r.token);
+    } catch (err) {
+      setLdapError((err as Error).message);
+    } finally {
+      setLdapBusy(false);
+    }
+  }
 
   function switchMode(m: 'login' | 'register') {
     setMode(m);
@@ -200,6 +245,24 @@ export default function Login() {
         >
           {busy ? <Spinner size={16} className="!text-white" /> : challenge ? '验证并登录' : mode === 'login' ? '登录' : '注册并登录'}
         </button>
+        {!challenge && providers.length > 0 && (
+          <div className="mt-5 border-t border-line pt-4">
+            <p className="t-caption mb-2 text-center text-fg-3">或使用企业账号登录</p>
+            <div className="space-y-2">
+              {providers.map((p) =>
+                p.kind === 'oidc' ? (
+                  <a key={p.id} href={`/api/auth/oidc/${p.id}/start`} className="btn btn-secondary !h-9 w-full">
+                    <Building2 size={14} /> {p.name}
+                  </a>
+                ) : (
+                  <button key={p.id} type="button" className="btn btn-secondary !h-9 w-full" onClick={() => setLdapProvider(p)}>
+                    <Building2 size={14} /> {p.name}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+        )}
         {!challenge && (reg?.registration ? (
           <p className="t-footnote mt-6 text-center text-fg-2">
             {mode === 'login' ? '还没有账号？' : '已有账号？'}
@@ -211,6 +274,38 @@ export default function Login() {
           <p className="t-caption mt-6 text-center text-fg-3">账号由管理员统一创建，如需开通请联系管理员</p>
         ))}
       </form>
+
+      <Modal
+        open={!!ldapProvider}
+        onClose={() => {
+          setLdapProvider(null);
+          setLdapUser('');
+          setLdapPass('');
+          setLdapError('');
+        }}
+        title={`使用 ${ldapProvider?.name || 'LDAP'} 登录`}
+        footer={
+          <>
+            <button className="btn btn-secondary" onClick={() => setLdapProvider(null)}>
+              取消
+            </button>
+            <button className="btn btn-primary" form="ldap-login" type="submit" disabled={ldapBusy || !ldapUser || !ldapPass}>
+              {ldapBusy ? <Spinner size={14} /> : '登录'}
+            </button>
+          </>
+        }
+      >
+        <form id="ldap-login" onSubmit={ldapLogin}>
+          <p className="t-footnote mb-3 text-fg-2">使用企业目录里的账号和密码登录；首次登录会按邮箱自动创建本地账号。</p>
+          <Field label="企业账号">
+            <input className="input !h-9" autoComplete="username" value={ldapUser} onChange={(e) => setLdapUser(e.target.value)} placeholder="用户名或企业邮箱" autoFocus />
+          </Field>
+          <Field label="密码">
+            <input className="input !h-9" type="password" autoComplete="current-password" value={ldapPass} onChange={(e) => setLdapPass(e.target.value)} />
+          </Field>
+          {ldapError && <div className="t-footnote text-danger" role="alert">{ldapError}</div>}
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -120,6 +120,16 @@ Settings → Service status.
 - **Sender account**: the `alert@` user and mailbox are created automatically on the first alert; the account cannot sign in and only sends monitoring mail.
 - **Built-in template**: `service-alert-v1` is applied automatically with every service's state, latency, last check, failure count and error.
 
+## Enterprise identity providers
+
+Settings → Users → Enterprise identity providers (admins).
+
+- **OIDC**: standard providers such as Azure AD / Entra ID, Google Workspace, Keycloak, Okta and Authentik. Enter the discovery URL, client ID and client secret, then copy the callback URL into the IdP app registration. A corporate sign-in button appears on the login page.
+- **LDAP**: set an `ldaps://` URL, a Bind DN template (with `{username}`) and an email suffix. Sign-in binds directly with the template, which fits AD UPN binding and OpenLDAP uid binding; no directory search is performed.
+- **Provision on first sign-in**: the email domain returned by the provider must be an enabled mail domain. On success a member account and mailbox are created. With provisioning off, only existing accounts may sign in.
+- **Source label**: user management marks accounts with "from XX"; deleting a provider keeps created accounts but disables corporate sign-in.
+- **Passwords and MFA**: corporate sign-in does not use the local password or local TOTP; that policy belongs to the IdP or LDAP directory. Local password sign-in remains available.
+
 ## Appearance
 
 Entry point: Settings → General (通用).
