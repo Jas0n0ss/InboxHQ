@@ -38,7 +38,7 @@ flowchart LR
 You need Node.js 20 or later.
 
 ```bash
-cd cloud-mail
+cd InboxHQ
 ```
 
 ```bash
@@ -530,7 +530,7 @@ GitHub Actions builds the gateway image and publishes it as `ghcr.io/jas0n0ss/in
 
 ```bash
 mkdir -p ~/inboxhq-gateway && cd ~/inboxhq-gateway
-git clone --depth 1 https://github.com/Jas0n0ss/cloud-mail.git /tmp/inboxhq
+git clone --depth 1 https://github.com/Jas0n0ss/InboxHQ.git /tmp/inboxhq
 cp /tmp/inboxhq/gateway/docker-compose.yml /tmp/inboxhq/gateway/.env.example . && rm -rf /tmp/inboxhq
 cp .env.example .env
 ```

@@ -40,7 +40,7 @@ flowchart LR
 需要 Node.js 20 或更高版本。
 
 ```bash
-cd cloud-mail
+cd InboxHQ
 ```
 
 ```bash
@@ -542,7 +542,7 @@ sudo firewall-cmd --permanent --add-port={993,465,587}/tcp && sudo firewall-cmd 
 
 ```bash
 mkdir -p ~/inboxhq-gateway && cd ~/inboxhq-gateway
-git clone --depth 1 https://github.com/Jas0n0ss/cloud-mail.git /tmp/inboxhq
+git clone --depth 1 https://github.com/Jas0n0ss/InboxHQ.git /tmp/inboxhq
 cp /tmp/inboxhq/gateway/docker-compose.yml /tmp/inboxhq/gateway/.env.example . && rm -rf /tmp/inboxhq
 cp .env.example .env
 ```
