@@ -311,7 +311,9 @@ export async function withAIFallback<T>(
   }
 
   await notifyAIFailover(env, failures, null, context).catch((e) => console.error('ai failover alert failed', e));
-  throw failures[failures.length - 1]?.error ?? new HttpError(502, 'AI 请求失败');
+  const last = failures[failures.length - 1]?.error;
+  if (last instanceof HttpError) throw last;
+  throw new HttpError(502, `AI 请求失败：${last?.message || '所有渠道均不可用'}`);
 }
 
 /** 健康检查：探测所有已启用渠道的模型列表接口；至少一个可用才算 AI 服务正常 */
