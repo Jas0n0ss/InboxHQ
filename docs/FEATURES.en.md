@@ -14,6 +14,8 @@ Grouped by task, with the place in the interface where each feature lives. The i
 - **Two-step verification**: Settings → Two-step verification. Bind any TOTP authenticator (Google Authenticator, 1Password, Microsoft Authenticator and similar) by scanning the QR code. After the password, sign-in asks for a 6-digit code; disabling it or moving to a new device requires a code or a recovery code. Enabling it issues 10 one-time recovery codes, and it works in the installed PWA too.
 - **API keys**: Settings → API Key, for scripts and other programs that call `/api`.
 
+![Two-step verification](images/mfa.jpg)
+
 ## Reading mail
 
 - **Folders**: Inbox, Starred, Sent, Drafts, Archive, Junk, Trash.
@@ -52,6 +54,8 @@ Grouped by task, with the place in the interface where each feature lives. The i
 - **Movable window**: on desktop, drag the title bar to place the composer anywhere; the position is remembered and double-click toggles maximize.
 - **Formatting toolbar**: bold, italic, underline, strikethrough, ordered and unordered lists, quote, link, inline code and clear formatting, with `Ctrl/⌘+B`, `I`, `U`, `K`, `Shift+8` shortcuts; available in Markdown mode only.
 - **Attachments**: upload from your computer or pick from the R2 drive; the original message can be forwarded as an `.eml` attachment.
+
+![Composer: formatting toolbar and quick AI actions](images/compose-ai.jpg)
 - **Signatures**: Settings → Signatures (签名). Set a default per From address and insert it by hand while writing.
 - **Drafts**: saved automatically.
 - **Quick reply**: reply at the bottom of a thread, without quoting the original.
@@ -122,6 +126,8 @@ Settings → Service status.
 - **Sender account**: the `alert@` user and mailbox are created automatically on the first alert; the account cannot sign in and only sends monitoring mail.
 - **Built-in template**: `service-alert-v1` is applied automatically with every service's state, latency, last check, failure count and error.
 
+![Service status and alerts](images/status.jpg)
+
 ## Enterprise identity providers
 
 Settings → Users → Enterprise identity providers (admins).
@@ -131,6 +137,10 @@ Settings → Users → Enterprise identity providers (admins).
 - **Provision on first sign-in**: the email domain returned by the provider must be an enabled mail domain. On success a member account and mailbox are created. With provisioning off, only existing accounts may sign in.
 - **Source label**: user management marks accounts with "from XX"; deleting a provider keeps created accounts but disables corporate sign-in.
 - **Passwords and MFA**: corporate sign-in does not use the local password or local TOTP; that policy belongs to the IdP or LDAP directory. Local password sign-in remains available.
+
+![Enterprise identity providers](images/identity.jpg)
+
+![Enterprise sign-in](images/login-sso.jpg)
 
 ## Appearance
 

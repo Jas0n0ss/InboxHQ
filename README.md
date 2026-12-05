@@ -26,7 +26,7 @@
 | 模块 | 说明 |
 | --- | --- |
 | 邮件 | 多域名、邮箱别名、共享邮箱、catch-all；线程视图，仿 Outlook 的工具栏 |
-| 写信 | Markdown 渲染成 HTML 发送，或原样发送纯文本；格式工具栏与快捷键；附件可来自本地、R2 云盘或原邮件；草稿自动保存 |
+| 写信 | Markdown 渲染成 HTML 发送，或原样发送纯文本；格式工具栏与快捷键、AI 快捷动作、可拖动浮窗；附件可来自本地、R2 云盘或原邮件；草稿自动保存 |
 | AI | 线程摘要与待办、自动分类、按语气起草回复、润色和中英互译；模型自动发现；多渠道故障自动切换并邮件告警 |
 | 垃圾邮件与安全 | 按 SPF / DKIM / DMARC 判定；拦截名单与安全发件人名单；可疑邮件禁用链接和图片 |
 | 邮件客户端 | 可选的 IMAP / SMTP 网关，在 Outlook、iPhone 邮件、Gmail App 里收发 |
@@ -38,16 +38,40 @@
 
 完整功能说明见 [docs/FEATURES.md](docs/FEATURES.md)。
 
+## 最近更新（2026-12-05）
+
+- **登录与身份**：TOTP 两步验证与一次性恢复码；企业身份源支持 Azure AD / Entra ID、Google Workspace、Keycloak、Okta 等 OIDC 和 LDAP，首次登录可按邮箱自动建号。
+- **写信体验**：Markdown 格式工具栏、AI 快捷动作（润色 / 扩写 / 正式 / 中英互译）、可拖动浮窗；窄屏分栏预览改为上下排列。
+- **服务监控**：D1、R2、MX、IMAP、Resend、AI 服务的状态与延迟；异常由 `alert@` 自动告警，状态页支持发送测试告警。
+- **AI 高可用**：Gemini 等渠道不可用时自动切换到其他已配置渠道并邮件通知管理员；同一组故障 30 分钟内只通知一次。
+- **设置导航**：设置页改为左侧分组导航，账户设置与管理功能分开。
+
 ## 截图
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/mail-dark.jpg" alt="深色模式" /></td>
-    <td width="50%"><img src="docs/images/mail-clients.png" alt="邮件客户端设置" /></td>
+    <td width="50%"><img src="docs/images/compose-ai.jpg" alt="写信台：格式工具栏与 AI 快捷动作" /></td>
+    <td width="50%"><img src="docs/images/status.jpg" alt="服务状态与告警" /></td>
   </tr>
   <tr>
+    <td align="center"><sub>写信：格式工具栏与 AI 快捷动作</sub></td>
+    <td align="center"><sub>服务状态与告警</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/identity.jpg" alt="企业身份源" /></td>
+    <td width="50%"><img src="docs/images/mfa.jpg" alt="两步验证" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>企业身份源（OIDC / LDAP）</sub></td>
+    <td align="center"><sub>两步验证</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/login-sso.jpg" alt="企业账号登录" /></td>
+    <td width="50%"><img src="docs/images/mail-dark.jpg" alt="深色模式" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>企业账号登录入口</sub></td>
     <td align="center"><sub>深色模式</sub></td>
-    <td align="center"><sub>邮件客户端设置</sub></td>
   </tr>
 </table>
 

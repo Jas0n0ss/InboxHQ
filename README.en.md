@@ -28,7 +28,7 @@ The web interface is in Chinese. The English docs give each menu path in English
 | Area | What it does |
 | --- | --- |
 | Mail | Multiple domains, aliases, shared mailboxes, catch-all; thread view and an Outlook-style toolbar |
-| Compose | Markdown rendered to HTML, or plain text sent exactly as typed; formatting toolbar and shortcuts; attachments from your computer, the R2 drive or the original message; drafts save automatically |
+| Compose | Markdown rendered to HTML, or plain text sent exactly as typed; formatting toolbar and shortcuts, quick AI actions, draggable window; attachments from your computer, the R2 drive or the original message; drafts save automatically |
 | AI | Thread summaries and to-dos, auto-classification, reply drafts in a chosen tone, polishing and Chinese/English translation; models are discovered automatically; multi-channel failover with email alerts |
 | Spam and security | Verdicts based on SPF / DKIM / DMARC; block list and safe senders; links and images disabled in suspicious mail |
 | Mail clients | Optional IMAP / SMTP gateway for Outlook, iPhone Mail and the Gmail app |
@@ -40,16 +40,40 @@ The web interface is in Chinese. The English docs give each menu path in English
 
 See [docs/FEATURES.en.md](docs/FEATURES.en.md) for the full list.
 
+## Recent updates (2026-12-05)
+
+- **Sign-in and identity**: TOTP two-step verification with recovery codes; enterprise sign-in through Azure AD / Entra ID, Google Workspace, Keycloak, Okta and other OIDC providers, plus LDAP; accounts can be provisioned on first sign-in.
+- **Composing**: Markdown formatting toolbar, quick AI actions (polish / expand / formal / Chinese–English translation) and a draggable window; split preview stacks vertically on narrow screens.
+- **Service monitoring**: status and latency for D1, R2, MX, IMAP, Resend and AI; failures trigger templated alerts from `alert@`, and the status page can send a test alert.
+- **AI high availability**: when Gemini or another channel is unavailable, requests fail over to the next configured channel and the admin gets an email; the same failure set is notified at most once every 30 minutes.
+- **Settings navigation**: settings use a grouped left rail that separates account settings from admin tools.
+
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/mail-dark.jpg" alt="Dark theme" /></td>
-    <td width="50%"><img src="docs/images/mail-clients.png" alt="Mail client settings" /></td>
+    <td width="50%"><img src="docs/images/compose-ai.jpg" alt="Composer: formatting toolbar and quick AI actions" /></td>
+    <td width="50%"><img src="docs/images/status.jpg" alt="Service status and alerts" /></td>
   </tr>
   <tr>
+    <td align="center"><sub>Composer: formatting toolbar and quick AI actions</sub></td>
+    <td align="center"><sub>Service status and alerts</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/identity.jpg" alt="Enterprise identity providers" /></td>
+    <td width="50%"><img src="docs/images/mfa.jpg" alt="Two-step verification" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Enterprise identity providers (OIDC / LDAP)</sub></td>
+    <td align="center"><sub>Two-step verification</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/login-sso.jpg" alt="Enterprise sign-in" /></td>
+    <td width="50%"><img src="docs/images/mail-dark.jpg" alt="Dark theme" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Enterprise sign-in entry</sub></td>
     <td align="center"><sub>Dark theme</sub></td>
-    <td align="center"><sub>Mail client settings</sub></td>
   </tr>
 </table>
 
