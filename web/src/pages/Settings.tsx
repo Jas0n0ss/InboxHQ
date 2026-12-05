@@ -1,4 +1,4 @@
-import { AtSign, Bot, Filter, Globe, KeyRound, Palette, PenSquare, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import { AtSign, Bot, Filter, Globe, KeyRound, LockKeyhole, Palette, PenSquare, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { navigate } from '../lib/router';
 import { useApp } from '../lib/store';
@@ -12,6 +12,7 @@ import { Mailboxes } from './settings/Mailboxes';
 import { UsersAdmin } from './settings/Users';
 import { ApiKeys } from './settings/ApiKeys';
 import { MailClients } from './settings/Clients';
+import { MfaSettings } from './settings/Mfa';
 
 const TABS = [
   { id: 'general', label: '通用', icon: <Palette size={15} /> },
@@ -19,6 +20,7 @@ const TABS = [
   { id: 'signatures', label: '签名', icon: <PenSquare size={15} /> },
   { id: 'rules', label: '规则与自动回复', icon: <Filter size={15} /> },
   { id: 'junk', label: '垃圾邮件与安全', icon: <ShieldCheck size={15} /> },
+  { id: 'mfa', label: '两步验证', icon: <LockKeyhole size={15} /> },
   { id: 'domains', label: '域名', icon: <Globe size={15} />, admin: true },
   { id: 'mailboxes', label: '邮箱与别名', icon: <AtSign size={15} />, admin: true },
   { id: 'users', label: '用户', icon: <Users size={15} />, admin: true },
@@ -61,6 +63,7 @@ export default function Settings({ tab }: { tab: string }) {
           {current === 'signatures' && <Signatures />}
           {current === 'rules' && <RulesSettings />}
           {current === 'junk' && <JunkSettings />}
+          {current === 'mfa' && <MfaSettings />}
           {current === 'domains' && <Domains />}
           {current === 'mailboxes' && <Mailboxes />}
           {current === 'users' && <UsersAdmin />}

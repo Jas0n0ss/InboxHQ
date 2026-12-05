@@ -13,6 +13,7 @@ interface UserRow {
   role: 'admin' | 'member';
   is_active: number;
   last_login_at: number | null;
+  mfa_enabled: number;
 }
 
 function RegistrationSettings() {
@@ -163,6 +164,7 @@ export function UsersAdmin() {
                   {u.name || u.email}
                   <span className={`badge ${u.role === 'admin' ? 'badge-accent' : ''}`}>{u.role === 'admin' ? '管理员' : '成员'}</span>
                   {!u.is_active && <span className="badge !text-danger">已停用</span>}
+                  {!!u.mfa_enabled && <span className="badge">两步验证</span>}
                   {u.id === me?.id && <span className="badge">我</span>}
                 </span>
               }
@@ -182,6 +184,19 @@ export function UsersAdmin() {
                   >
                     重置密码
                   </button>
+                  {!!u.mfa_enabled && (
+                    <button
+                      className="btn btn-ghost !h-7"
+                      onClick={async () => {
+                        if (!confirm(`重置 ${u.email} 的两步验证？对方需要重新绑定验证器，当前会话会退出`)) return;
+                        await api.del(`/settings/users/${u.id}/mfa`).catch((e) => toast(e.message, 'error'));
+                        toast('已重置两步验证', 'success');
+                        reload();
+                      }}
+                    >
+                      重置两步验证
+                    </button>
+                  )}
                   <Switch on={!!u.is_active} label="启用账号" onChange={(v) => patch(u.id, { is_active: v }, v ? '已启用' : '已停用')} />
                   <button
                     className="icon-btn"

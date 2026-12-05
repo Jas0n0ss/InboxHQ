@@ -1,8 +1,10 @@
 import { Maximize2, Send, Wand2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../lib/api';
+import { handleMarkdownShortcut } from '../lib/markdown-edit';
 import { useApp } from '../lib/store';
 import type { ComposeInit } from '../lib/types';
+import { MarkdownToolbar } from './MarkdownToolbar';
 import { Segmented, Spinner, useToast } from './ui';
 
 const TONES = [
@@ -30,6 +32,7 @@ export function QuickReply({
   const [mode, setMode] = useState<'markdown' | 'plain'>(() => (localStorage.getItem('cm.composeMode') as 'markdown' | 'plain') || 'markdown');
   const [tone, setTone] = useState('professional');
   const [busy, setBusy] = useState<'' | 'ai' | 'send'>('');
+  const replyRef = useRef<HTMLTextAreaElement>(null);
 
   async function aiDraft() {
     setBusy('ai');
@@ -63,12 +66,25 @@ export function QuickReply({
 
   return (
     <div className="card mt-5 rounded-2xl p-3">
+      {mode === 'markdown' && (
+        <div className="mb-1.5 flex items-center gap-1 overflow-x-auto border-b border-line pb-1.5">
+          <MarkdownToolbar textareaRef={replyRef} value={body} onChange={setBody} compact />
+        </div>
+      )}
       <textarea
+        ref={replyRef}
         className={`input min-h-[96px] resize-y !bg-transparent !border-0 !shadow-none ${mode === 'markdown' ? 'font-mono !text-[13px]' : ''}`}
         placeholder={mode === 'markdown' ? '快速回复（支持 Markdown）… 也可以写下要点，让 AI 帮你起草' : '快速回复（原样发送）… 也可以写下要点，让 AI 帮你起草'}
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && send()}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault();
+            void send();
+            return;
+          }
+          if (mode === 'markdown') handleMarkdownShortcut(e, body, setBody);
+        }}
         aria-label="快速回复"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">

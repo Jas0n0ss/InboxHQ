@@ -28,13 +28,13 @@ The web interface is in Chinese. The English docs give each menu path in English
 | Area | What it does |
 | --- | --- |
 | Mail | Multiple domains, aliases, shared mailboxes, catch-all; thread view and an Outlook-style toolbar |
-| Compose | Markdown rendered to HTML, or plain text sent exactly as typed; attachments from your computer, the R2 drive or the original message; drafts save automatically |
+| Compose | Markdown rendered to HTML, or plain text sent exactly as typed; formatting toolbar and shortcuts; attachments from your computer, the R2 drive or the original message; drafts save automatically |
 | AI | Thread summaries and to-dos, auto-classification, reply drafts in a chosen tone, polishing and Chinese/English translation; models are discovered automatically and replaced when retired |
 | Spam and security | Verdicts based on SPF / DKIM / DMARC; block list and safe senders; links and images disabled in suspicious mail |
 | Mail clients | Optional IMAP / SMTP gateway for Outlook, iPhone Mail and the Gmail app |
 | R2 drive | Upload, manage and preview images, PDF, Markdown and code; send files as attachments |
 | Appearance | Light, dark or follow the system; 10 built-in wallpapers, or upload your own |
-| Accounts | Public sign-up is off by default and can be turned on in Settings for chosen domains; PBKDF2 password hashes, JWT sessions, revocable API keys |
+| Accounts | Public sign-up is off by default and can be turned on in Settings for chosen domains; PBKDF2 password hashes, JWT sessions, revocable API keys; TOTP two-step verification with one-time recovery codes |
 
 See [docs/FEATURES.en.md](docs/FEATURES.en.md) for the full list.
 

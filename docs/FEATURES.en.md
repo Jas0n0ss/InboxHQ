@@ -11,6 +11,7 @@ Grouped by task, with the place in the interface where each feature lives. The i
 - **Mailboxes and aliases**: Settings → Mailboxes & aliases (邮箱与别名). Mail to an alias is delivered to its target mailbox. A mailbox can be shared with the whole team.
 - **Catch-all**: each domain can name one mailbox to receive mail sent to unknown addresses.
 - **Your own mailbox only**: the sidebar shows the signed-in address under the `InboxHQ` title, and the mail list shows only that mailbox.
+- **Two-step verification**: Settings → Two-step verification. Bind any TOTP authenticator (Google Authenticator, 1Password, Microsoft Authenticator and similar) by scanning the QR code. After the password, sign-in asks for a 6-digit code; disabling it or moving to a new device requires a code or a recovery code. Enabling it issues 10 one-time recovery codes, and it works in the installed PWA too.
 - **API keys**: Settings → API Key, for scripts and other programs that call `/api`.
 
 ## Reading mail
@@ -48,6 +49,8 @@ Grouped by task, with the place in the interface where each feature lives. The i
 | Markdown | Live preview; rendered to HTML on send, with a plain-text version attached |
 | Plain (原样发送) | Plain text only, exactly as typed, with no formatting and no signature added |
 
+- **Movable window**: on desktop, drag the title bar to place the composer anywhere; the position is remembered and double-click toggles maximize.
+- **Formatting toolbar**: bold, italic, underline, strikethrough, ordered and unordered lists, quote, link, inline code and clear formatting, with `Ctrl/⌘+B`, `I`, `U`, `K`, `Shift+8` shortcuts; available in Markdown mode only.
 - **Attachments**: upload from your computer or pick from the R2 drive; the original message can be forwarded as an `.eml` attachment.
 - **Signatures**: Settings → Signatures (签名). Set a default per From address and insert it by hand while writing.
 - **Drafts**: saved automatically.

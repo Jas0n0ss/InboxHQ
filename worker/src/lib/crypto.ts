@@ -50,6 +50,8 @@ export interface JwtPayload {
   tv: number; // token_version
   iat: number;
   exp: number;
+  /** mfa = 两步验证的临时票据，不能当会话使用 */
+  purpose?: 'mfa';
 }
 
 async function hmacKey(secret: string): Promise<CryptoKey> {

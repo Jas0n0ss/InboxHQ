@@ -27,16 +27,21 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
+import { clampComposePosition, readComposePosition, saveComposePosition } from '../lib/compose-window';
+import { handleMarkdownShortcut } from '../lib/markdown-edit';
 import { formatFullTime, formatSize, htmlToText } from '../lib/format';
 import { useApp } from '../lib/store';
 import type { Address, ComposeAttachment, ComposeInit } from '../lib/types';
 import DrivePicker from './DrivePicker';
+import { MarkdownToolbar } from './MarkdownToolbar';
 import TagInput from './TagInput';
 import { Menu, MenuItem, MenuSep, Modal, Segmented, useToast } from './ui';
 
 type Mode = 'markdown' | 'plain';
+
 
 interface Signature {
   id: string;
@@ -84,6 +89,123 @@ export default function Composer({ init }: { init: ComposeInit }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const dirty = useRef(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const dragOffset = useRef<{ dx: number; dy: number } | null>(null);
+  const moveFrame = useRef(0);
+  const pendingPos = useRef<{ x: number; y: number } | null>(null);
+  const posRef = useRef<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => {
+    if (!window.matchMedia('(min-width: 768px)').matches) return null;
+    const stored = readComposePosition();
+    if (stored) return { x: Math.max(0, stored.x), y: Math.max(0, stored.y) };
+    const width = Math.min(window.innerWidth, 680);
+    return { x: Math.max(12, window.innerWidth - width - 24), y: Math.max(12, window.innerHeight - 640 - 12) };
+  });
+  const [dragging, setDragging] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+
+  const place = (next: { x: number; y: number } | null) => {
+    posRef.current = next;
+    setPos(next);
+  };
+
+  const clampPosition = (x: number, y: number, el: HTMLElement) =>
+    clampComposePosition(x, y, window.innerWidth, window.innerHeight, el.offsetWidth);
+
+  function startDrag(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!isDesktop || size !== 'normal') return;
+    if ((e.target as HTMLElement).closest('button, input, select, textarea, a')) return;
+    const el = panelRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    dragOffset.current = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  }
+
+  function moveDrag(e: ReactPointerEvent<HTMLDivElement>) {
+    const offset = dragOffset.current;
+    const el = panelRef.current;
+    if (!offset || !el) return;
+    // 每帧最多更新一次，拖动时不触发整棵写信台的重复渲染
+    pendingPos.current = clampPosition(e.clientX - offset.dx, e.clientY - offset.dy, el);
+    if (moveFrame.current) return;
+    moveFrame.current = requestAnimationFrame(() => {
+      moveFrame.current = 0;
+      if (pendingPos.current) place(pendingPos.current);
+    });
+  }
+
+  function endDrag(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!dragOffset.current) return;
+    dragOffset.current = null;
+    if (moveFrame.current) {
+      cancelAnimationFrame(moveFrame.current);
+      moveFrame.current = 0;
+    }
+    // 松开时把最后一帧没来得及提交的位置补上，避免窗口停在旧位置
+    if (pendingPos.current) {
+      place(pendingPos.current);
+      pendingPos.current = null;
+    }
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (posRef.current) saveComposePosition(posRef.current);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (moveFrame.current) cancelAnimationFrame(moveFrame.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsDesktop(media.matches);
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  // 首次打开、从最大化/最小化恢复时校正位置，避免窗口落在视口外
+  useEffect(() => {
+    if (!isDesktop || size !== 'normal') return;
+    const el = panelRef.current;
+    if (!el) return;
+    if (posRef.current) {
+      place(clampPosition(posRef.current.x, posRef.current.y, el));
+      return;
+    }
+    const saved = readComposePosition();
+    if (saved) {
+      place(clampPosition(saved.x, saved.y, el));
+      return;
+    }
+    place({ x: Math.max(12, window.innerWidth - el.offsetWidth - 24), y: Math.max(12, window.innerHeight - el.offsetHeight - 12) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDesktop, size]);
+
+  // 切换分栏预览会改宽度，窗口可能超出右边界，重新夹一次
+  useEffect(() => {
+    if (!isDesktop || size !== 'normal') return;
+    const el = panelRef.current;
+    const current = posRef.current;
+    if (!el || !current) return;
+    place(clampPosition(current.x, current.y, el));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview, mode, isDesktop, size]);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    const onResize = () => {
+      const el = panelRef.current;
+      const current = posRef.current;
+      if (!el || !current || size !== 'normal') return;
+      place(clampPosition(current.x, current.y, el));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDesktop, size]);
 
   useEffect(() => {
     api
@@ -250,19 +372,34 @@ export default function Composer({ init }: { init: ComposeInit }) {
   });
 
   const frame =
-    // 手机上写信直接全屏，桌面保持右下角浮窗
-    size === 'max' ? 'inset-0 md:inset-8' : size === 'min' ? 'bottom-0 right-4 h-[46px]' : 'inset-0 md:inset-auto md:bottom-0 md:right-6 md:h-[640px]';
+    // 手机上写信直接全屏；桌面浮窗位置由拖动状态决定，默认落在右下角
+    size === 'max' ? 'inset-0 md:inset-8' : size === 'min' ? 'bottom-0 right-4 h-[46px]' : 'inset-0 md:inset-auto md:h-[640px]';
   const width = size === 'min' ? 340 : size === 'normal' ? (preview === 'split' && mode === 'markdown' ? 1000 : 680) : undefined;
 
   return (
     <div
-      className={`elevated anim-pop fixed z-50 flex flex-col overflow-hidden ${size === 'max' ? 'md:rounded-2xl' : size === 'min' ? 'rounded-t-2xl' : 'md:rounded-t-2xl'} ${frame}`}
-      style={width ? { width: `min(100vw, ${width}px)` } : undefined}
+      ref={panelRef}
+      className={`elevated anim-pop fixed z-50 flex flex-col overflow-hidden ${dragging ? 'select-none' : ''} ${size === 'max' ? 'md:rounded-2xl' : size === 'min' ? 'rounded-t-2xl' : 'md:rounded-t-2xl'} ${frame}`}
+      style={
+        isDesktop && size === 'normal' && pos
+          ? { width: `min(100vw, ${width}px)`, left: pos.x, top: pos.y }
+          : width
+            ? { width: `min(100vw, ${width}px)` }
+            : undefined
+      }
       role="dialog"
       aria-label="写邮件"
     >
-      {/* 标题栏 */}
-      <div className="glass hairline-b flex h-[46px] flex-none items-center gap-2 px-4" onDoubleClick={() => setSize(size === 'max' ? 'normal' : 'max')}>
+      {/* 标题栏：桌面浮窗可拖动，双击仍在最大化与还原之间切换 */}
+      <div
+        className={`glass hairline-b flex h-[46px] flex-none select-none items-center gap-2 px-4 ${isDesktop && size === 'normal' ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDoubleClick={() => setSize(size === 'max' ? 'normal' : 'max')}
+        title={isDesktop && size === 'normal' ? '拖动标题栏移动窗口，双击切换最大化' : undefined}
+      >
         <span className="t-headline min-w-0 flex-1 truncate">{subject || (init.replyToMessageId ? '回复' : '新邮件')}</span>
         <span className="t-caption text-fg-3">
           {saveState === 'saving' ? '保存中…' : saveState === 'saved' ? (
@@ -397,6 +534,13 @@ export default function Composer({ init }: { init: ComposeInit }) {
                 </button>
               )}
             </div>
+
+            {mode === 'markdown' && preview !== 'only' && (
+              <div className="hairline-b flex flex-none items-center gap-2 overflow-x-auto px-3 py-1">
+                <MarkdownToolbar textareaRef={bodyRef} value={body} onChange={touch(setBody)} compact />
+                <span className="t-footnote desktop-only ml-auto flex-none text-fg-3">Ctrl/⌘+B 加粗 · K 链接 · Shift+8 列表</span>
+              </div>
+            )}
           </div>
 
           {/* 编辑区 / 预览区 */}
@@ -409,6 +553,9 @@ export default function Composer({ init }: { init: ComposeInit }) {
                 } ${preview === 'split' ? 'hairline-r' : ''}`}
                 value={body}
                 onChange={(e) => touch(setBody)(e.target.value)}
+                onKeyDown={(e) => {
+                  if (mode === 'markdown') handleMarkdownShortcut(e, body, touch(setBody));
+                }}
                 spellCheck={false}
                 placeholder={
                   mode === 'markdown'

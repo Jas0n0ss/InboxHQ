@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
-import { currentUser, HttpError, jwtSecret, requireAuth } from '../lib/auth';
-import { hashPassword, signJWT, verifyPassword } from '../lib/crypto';
+import { currentUser, HttpError, requireAuth } from '../lib/auth';
+import { hashPassword, verifyPassword } from '../lib/crypto';
 import { createUserWithMailbox, sendableAddresses } from '../lib/db';
 import { getRegistration, registrableDomains, RESERVED_LOCAL_PARTS } from '../lib/registration';
 import { bump, clearLimit, isLimited } from '../lib/ratelimit';
+import { issueSession } from '../lib/session';
 import { now } from '../lib/util';
+import mfaRoutes, { issueMfaChallenge } from './mfa';
 
 const auth = new Hono<AppEnv>();
 
@@ -24,7 +26,7 @@ auth.post('/login', async (c) => {
 
   const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?')
     .bind(email.trim().toLowerCase())
-    .first<{ id: string; email: string; name: string; role: string; password_hash: string; is_active: number; token_version: number }>();
+    .first<{ id: string; email: string; name: string; role: 'admin' | 'member'; password_hash: string; is_active: number; token_version: number }>();
   const hash = user?.password_hash || (await (dummyHash ??= hashPassword(crypto.randomUUID())));
   const ok = (await verifyPassword(password, hash)) && !!user?.is_active;
   if (!user || !ok) {
@@ -32,10 +34,15 @@ auth.post('/login', async (c) => {
     throw new HttpError(401, '邮箱或密码错误');
   }
   await clearLimit(c.env, userKey);
+
+  // 已开启两步验证：先发 5 分钟挑战票据，验证码通过后再发会话
+  const mfa = await c.env.DB.prepare('SELECT enabled FROM user_mfa WHERE user_id = ?').bind(user.id).first<{ enabled: number }>();
+  if (mfa?.enabled) {
+    return c.json({ mfa: true, challenge: await issueMfaChallenge(c.env, user), expiresIn: 300, email: user.email });
+  }
+
   await c.env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now(), user.id).run();
-  const hours = parseFloat(c.env.JWT_EXPIRES_HOURS || '168') || 168;
-  const token = await signJWT({ sub: user.id, email: user.email, role: user.role, tv: user.token_version }, jwtSecret(c.env), hours);
-  return c.json({ token, expiresIn: hours * 3600, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  return c.json(await issueSession(c.env, user));
 });
 
 /** 登录页用：是否开放注册、可注册的域名 */
@@ -69,9 +76,7 @@ auth.post('/register', async (c) => {
   await bump(c.env, `signup:${ip}`, 60 * 60 * 1000);
   const name = (b.name || '').trim().slice(0, 60) || local;
   const id = await createUserWithMailbox(c.env, { email, password: b.password, name, role: 'member', createMailbox: true });
-  const hours = parseFloat(c.env.JWT_EXPIRES_HOURS || '168') || 168;
-  const token = await signJWT({ sub: id, email, role: 'member', tv: 0 }, jwtSecret(c.env), hours);
-  return c.json({ token, expiresIn: hours * 3600, user: { id, email, name, role: 'member' } });
+  return c.json(await issueSession(c.env, { id, email, name, role: 'member', token_version: 0 }));
 });
 
 auth.get('/me', requireAuth, async (c) => {
@@ -108,5 +113,7 @@ auth.patch('/profile', requireAuth, async (c) => {
     .run();
   return c.json({ ok: true });
 });
+
+auth.route('/mfa', mfaRoutes);
 
 export default auth;

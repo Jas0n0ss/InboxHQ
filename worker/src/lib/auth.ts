@@ -61,6 +61,8 @@ export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
 async function authByJwt(env: Env, token: string): Promise<AuthUser | null> {
   const payload = await verifyJWT(token, jwtSecret(env));
   if (!payload) return null;
+  // 只接受会话票据；两步验证的临时 challenge 不能被当成登录态
+  if (payload.purpose) return null;
   const u = await env.DB.prepare('SELECT id, email, name, role, default_from, is_active, token_version FROM users WHERE id = ?')
     .bind(payload.sub)
     .first<UserRow>();

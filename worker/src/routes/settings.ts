@@ -198,7 +198,9 @@ settings.patch('/registration', requireAdmin, async (c) => {
 
 settings.get('/users', requireAdmin, async (c) => {
   const { results } = await c.env.DB.prepare(
-    'SELECT id, email, name, role, default_from, is_active, last_login_at, created_at FROM users ORDER BY created_at',
+    `SELECT id, email, name, role, default_from, is_active, last_login_at, created_at,
+       EXISTS(SELECT 1 FROM user_mfa m WHERE m.user_id = users.id AND m.enabled = 1) AS mfa_enabled
+     FROM users ORDER BY created_at`,
   ).all();
   return c.json({ users: results });
 });
@@ -241,6 +243,18 @@ settings.patch('/users/:id', requireAdmin, async (c) => {
       id,
     )
     .run();
+  return c.json({ ok: true });
+});
+
+/** 管理员帮用户重置两步验证（用户丢失验证器与恢复码时使用） */
+settings.delete('/users/:id/mfa', requireAdmin, async (c) => {
+  const me = currentUser(c);
+  const id = c.req.param('id');
+  if (id === me.id) throw new HttpError(400, '请在设置 → 两步验证里关闭自己的验证');
+  const user = await c.env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(id).first();
+  if (!user) throw new HttpError(404, '用户不存在');
+  await c.env.DB.prepare('DELETE FROM user_mfa WHERE user_id = ?').bind(id).run();
+  await c.env.DB.prepare('UPDATE users SET token_version = token_version + 1, updated_at = ? WHERE id = ?').bind(now(), id).run();
   return c.json({ ok: true });
 });
 
