@@ -134,9 +134,11 @@ Settings → Users → Enterprise identity providers (admins).
 
 - **OIDC**: standard providers such as Azure AD / Entra ID, Google Workspace, Keycloak, Okta and Authentik. Enter the discovery URL, client ID and client secret, then copy the callback URL into the IdP app registration. A corporate sign-in button appears on the login page.
 - **LDAP**: set an `ldaps://` URL, a Bind DN template (with `{username}`) and an email suffix. Sign-in binds directly with the template, which fits AD UPN binding and OpenLDAP uid binding; no directory search is performed.
-- **Provision on first sign-in**: the email domain returned by the provider must be an enabled mail domain. On success a member account and mailbox are created. With provisioning off, only existing accounts may sign in.
+- **Verified email only**: OIDC uses the `email` claim and requires `email_verified=true`. For providers such as Entra ID that omit it, set the email claim to `upn`.
+- **Provision on first sign-in**: the email domain returned by the provider must be an enabled mail domain. On success a member account and mailbox are created.
+- **No automatic linking**: if a local account already uses that email, its owner must sign in with the password and link the provider in Settings → Two-step verification → Enterprise identity provider. Admin accounts cannot use corporate sign-in.
 - **Source label**: user management marks accounts with "from XX"; deleting a provider keeps created accounts but disables corporate sign-in.
-- **Passwords and MFA**: corporate sign-in does not use the local password or local TOTP; that policy belongs to the IdP or LDAP directory. Local password sign-in remains available.
+- **MFA**: corporate sign-in skips the local password, but accounts with local two-step verification still have to enter a code. Local password sign-in remains available.
 
 ![Enterprise identity providers](images/identity.jpg)
 

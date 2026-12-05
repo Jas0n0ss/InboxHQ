@@ -1,13 +1,15 @@
 /** 企业身份源登录：OIDC 授权码流程，以及 LDAP 简单绑定。 */
 import { Hono } from 'hono';
 import type { AppEnv, Env } from '../env';
-import { HttpError } from '../lib/auth';
+import { currentUser, HttpError, requireAuth } from '../lib/auth';
+import { verifyPassword } from '../lib/crypto';
 import { ensureSsoUser, getIdentityProvider, listIdentityProviders, readIdentityConfig } from '../lib/identity';
 import { ldapSimpleBind } from '../lib/ldap';
 import { buildAuthorizationUrl, claimEmail, claimName, discover, exchangeCode, randomToken, sha256Challenge, verifyIdToken, type OidcConfig } from '../lib/oidc';
 import type { LdapConfig } from '../lib/ldap';
 import { bump, isLimited } from '../lib/ratelimit';
 import { issueSession } from '../lib/session';
+import { issueMfaChallenge } from './mfa';
 import { now } from '../lib/util';
 
 const sso = new Hono<AppEnv>();
@@ -95,7 +97,7 @@ sso.get('/oidc/:id/callback', async (c) => {
       nonce: saved.nonce,
     });
     const email = claimEmail(claims, config.emailClaim);
-    if (!email) return fail('身份源没有返回邮箱地址');
+    if (!email) return fail('身份源没有返回已验证的邮箱（email_verified 不是 true）。Entra ID 等可在身份源配置里把邮箱字段设为 upn');
 
     const user = await ensureSsoUser(c.env, row, config, email, claimName(claims));
     const ssoCode = randomToken(32);
@@ -122,8 +124,7 @@ sso.post('/sso/exchange', async (c) => {
     .bind(row.user_id)
     .first<{ id: string; email: string; name: string; role: 'admin' | 'member'; is_active: number; token_version: number }>();
   if (!user || !user.is_active) throw new HttpError(403, '账号不可用');
-  await c.env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now(), user.id).run();
-  return c.json(await issueSession(c.env, user));
+  return c.json(await finishLogin(c.env, user));
 });
 
 /** LDAP 登录：按 Bind DN 模板直接绑定，不做目录搜索 */
@@ -154,8 +155,45 @@ sso.post('/ldap/login', async (c) => {
   }
 
   const user = await ensureSsoUser(c.env, row, config, email, username.split('@')[0]);
-  await c.env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now(), user.id).run();
-  return c.json(await issueSession(c.env, user));
+  return c.json(await finishLogin(c.env, user));
+});
+
+/** 身份源登录成功后：开了两步验证的账号同样要输验证码，返回和密码登录一样的挑战票据 */
+async function finishLogin(env: Env, user: { id: string; email: string; name: string; role: 'admin' | 'member'; token_version: number }) {
+  const mfa = await env.DB.prepare('SELECT enabled FROM user_mfa WHERE user_id = ?').bind(user.id).first<{ enabled: number }>();
+  if (mfa?.enabled) return { mfa: true, challenge: await issueMfaChallenge(env, user), expiresIn: 300, email: user.email };
+  await env.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now(), user.id).run();
+  return issueSession(env, user);
+}
+
+/** 绑定 / 解绑身份源：必须已登录，并输入本地密码证明是账号本人 */
+sso.get('/sso/link', requireAuth, async (c) => {
+  const row = await c.env.DB.prepare('SELECT u.idp_id, p.name FROM users u LEFT JOIN identity_providers p ON p.id = u.idp_id WHERE u.id = ?')
+    .bind(currentUser(c).id)
+    .first<{ idp_id: string | null; name: string | null }>();
+  return c.json({ providerId: row?.idp_id || null, providerName: row?.name || null });
+});
+
+sso.post('/sso/link', requireAuth, async (c) => {
+  const user = currentUser(c);
+  if (user.via !== 'jwt') throw new HttpError(403, '请在网页里登录后操作');
+  if (user.role === 'admin') throw new HttpError(403, '管理员账号不能绑定企业身份源');
+  const { providerId, password } = await c.req.json<{ providerId?: string; password?: string }>().catch(() => ({}) as { providerId?: string; password?: string });
+  const key = `sso-link:${user.id}`;
+  if (await isLimited(c.env, key, 5)) throw new HttpError(429, '尝试次数过多，请 10 分钟后再试');
+  const local = await c.env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first<{ password_hash: string }>();
+  if (!password || !local || !(await verifyPassword(password, local.password_hash))) {
+    await bump(c.env, key, FAIL_WINDOW);
+    throw new HttpError(401, '密码错误');
+  }
+  if (!providerId) {
+    await c.env.DB.prepare('UPDATE users SET idp_id = NULL, updated_at = ? WHERE id = ?').bind(now(), user.id).run();
+    return c.json({ ok: true, providerId: null });
+  }
+  const row = await getIdentityProvider(c.env, providerId);
+  if (!row?.enabled) throw new HttpError(404, '身份源不存在或已停用');
+  await c.env.DB.prepare('UPDATE users SET idp_id = ?, updated_at = ? WHERE id = ?').bind(row.id, now(), user.id).run();
+  return c.json({ ok: true, providerId: row.id });
 });
 
 export default sso;

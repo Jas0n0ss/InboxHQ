@@ -51,11 +51,18 @@ describe('OIDC ID Token 校验', () => {
 });
 
 describe('OIDC 声明映射', () => {
-  it('按指定声明取邮箱，默认依次尝试 email / preferred_username / upn', () => {
-    expect(claimEmail({ email: 'a@corp.com' } as never)).toBe('a@corp.com');
-    expect(claimEmail({ preferred_username: 'b@corp.com' } as never)).toBe('b@corp.com');
-    expect(claimEmail({ upn: 'c@corp.com' } as never)).toBe('c@corp.com');
-    expect(claimEmail({ email: 'a@corp.com', preferred_username: 'b@corp.com' } as never, 'preferred_username')).toBe('b@corp.com');
+  it('默认只认 email_verified=true 的 email', () => {
+    expect(claimEmail({ email: 'A@corp.com', email_verified: true } as never)).toBe('a@corp.com');
+    expect(claimEmail({ email: 'a@corp.com', email_verified: 'true' } as never)).toBe('a@corp.com');
+    expect(claimEmail({ email: 'a@corp.com' } as never)).toBe('');
+    expect(claimEmail({ email: 'a@corp.com', email_verified: false } as never)).toBe('');
+    // 用户可能自己改的字段不再默认采用
+    expect(claimEmail({ preferred_username: 'b@corp.com' } as never)).toBe('');
+  });
+
+  it('管理员指定的其他声明直接采用，指定 email 仍要求已验证', () => {
+    expect(claimEmail({ upn: 'c@corp.com' } as never, 'upn')).toBe('c@corp.com');
+    expect(claimEmail({ email: 'a@corp.com' } as never, 'email')).toBe('');
   });
 
   it('没有邮箱时返回空串，姓名有回退', () => {

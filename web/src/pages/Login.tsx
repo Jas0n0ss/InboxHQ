@@ -53,8 +53,8 @@ export default function Login() {
     }
     setBusy(true);
     api
-      .post<{ token: string }>('/auth/sso/exchange', { code: ssoCode })
-      .then((r) => login(r.token))
+      .post<{ token?: string; mfa?: boolean; challenge?: string }>('/auth/sso/exchange', { code: ssoCode })
+      .then((r) => (r.mfa && r.challenge ? setChallenge(r.challenge) : login(r.token || '')))
       .catch((e) => setError((e as Error).message))
       .finally(() => setBusy(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,8 +66,16 @@ export default function Login() {
     setLdapError('');
     setLdapBusy(true);
     try {
-      const r = await api.post<{ token: string }>('/auth/ldap/login', { providerId: ldapProvider.id, username: ldapUser, password: ldapPass });
-      await login(r.token);
+      const r = await api.post<{ token?: string; mfa?: boolean; challenge?: string }>('/auth/ldap/login', { providerId: ldapProvider.id, username: ldapUser, password: ldapPass });
+      // 开了两步验证：进入和密码登录相同的验证码步骤
+      if (r.mfa && r.challenge) {
+        setChallenge(r.challenge);
+        setCode('');
+        setLdapPass('');
+        setLdapProvider(null);
+        return;
+      }
+      await login(r.token || '');
     } catch (err) {
       setLdapError((err as Error).message);
     } finally {

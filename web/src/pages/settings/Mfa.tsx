@@ -348,3 +348,56 @@ export function MfaSettings() {
     </>
   );
 }
+
+/** 绑定企业身份源：本地账号要先在这里输密码绑定，之后才能用 SSO / LDAP 登录 */
+export function SsoLink() {
+  const toast = useToast();
+  const { user } = useApp();
+  const link = useAsync(() => api.get<{ providerId: string | null; providerName: string | null }>('/auth/sso/link'), []);
+  const providers = useAsync(() => api.get<{ providers: { id: string; name: string; kind: string }[] }>('/auth/providers'), []);
+  const [providerId, setProviderId] = useState('');
+  const [password, setPassword] = useState('');
+  const list = providers.data?.providers || [];
+  if (!list.length || user?.role === 'admin') return null;
+
+  async function save(target: string | null) {
+    try {
+      await api.post('/auth/sso/link', { providerId: target, password });
+      setPassword('');
+      link.reload();
+      toast(target ? '已绑定，之后可以用这个身份源登录' : '已解除绑定', 'success');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  }
+
+  const bound = link.data?.providerId;
+  return (
+    <Group title="企业身份源" desc="绑定后可以用公司账号（OIDC / LDAP）登录这个邮箱。为了确认是你本人，需要输入当前的登录密码。">
+      <Row first label={bound ? `已绑定：${link.data?.providerName || bound}` : '未绑定'} hint={bound ? '解除后只能用邮箱和密码登录' : undefined}>
+        {!bound && (
+          <select className="input !h-8 !w-auto" value={providerId} onChange={(e) => setProviderId(e.target.value)} aria-label="选择身份源">
+            <option value="">选择身份源</option>
+            {list.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Row>
+      <div className="hairline-t flex flex-wrap items-center gap-2 px-4 py-3">
+        <input type="password" className="input !h-8 min-w-[12rem] flex-1" placeholder="当前登录密码" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {bound ? (
+          <button className="btn btn-secondary !h-8" disabled={!password} onClick={() => save(null)}>
+            解除绑定
+          </button>
+        ) : (
+          <button className="btn btn-primary !h-8" disabled={!password || !providerId} onClick={() => save(providerId)}>
+            绑定
+          </button>
+        )}
+      </div>
+    </Group>
+  );
+}

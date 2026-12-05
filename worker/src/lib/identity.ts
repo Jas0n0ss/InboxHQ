@@ -99,9 +99,11 @@ export async function ensureSsoUser(
     .first<SessionIdentityUser & { is_active: number; idp_id: string | null }>();
   if (existing) {
     if (!existing.is_active) throw new HttpError(403, '该账号已被停用，请联系管理员');
-    if (!existing.idp_id) {
-      await env.DB.prepare('UPDATE users SET idp_id = ?, updated_at = ? WHERE id = ?').bind(provider.id, now(), existing.id).run();
-    }
+    // 管理员只能用本地密码登录：身份源里同名的人不能因此拿到管理员权限
+    if (existing.role === 'admin') throw new HttpError(403, '管理员账号不能用企业身份源登录，请用邮箱和密码登录');
+    // 不按邮箱自动关联：本地账号必须先用密码登录，在设置里亲手绑定这个身份源
+    if (existing.idp_id !== provider.id)
+      throw new HttpError(403, '这个邮箱已有本地账号。请先用邮箱和密码登录，在「设置 → 两步验证」里绑定这个身份源，之后才能用它登录');
     return existing;
   }
 

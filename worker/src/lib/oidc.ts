@@ -30,6 +30,7 @@ export interface IdTokenClaims {
   exp?: number;
   nonce?: string;
   email?: string;
+  email_verified?: boolean | string;
   preferred_username?: string;
   upn?: string;
   name?: string;
@@ -176,13 +177,16 @@ export async function verifyIdToken(
   return claims;
 }
 
+/**
+ * 只认可信的邮箱：email 必须带 email_verified=true；管理员在配置里指定的其他字段（如 Entra ID 的 upn）由身份源管控，直接采用。
+ * preferred_username 这类用户可能自己改的字段不再默认采用。
+ */
 export function claimEmail(claims: IdTokenClaims, configured?: string): string {
-  const candidates = configured ? [configured] : ['email', 'preferred_username', 'upn'];
-  for (const key of candidates) {
-    const value = claims[key];
-    if (typeof value === 'string' && value.includes('@')) return value.trim().toLowerCase();
-  }
-  return '';
+  const key = configured?.trim() || 'email';
+  const value = claims[key];
+  if (typeof value !== 'string' || !value.includes('@')) return '';
+  if (key === 'email' && claims.email_verified !== true && claims.email_verified !== 'true') return '';
+  return value.trim().toLowerCase();
 }
 
 export function claimName(claims: IdTokenClaims): string {

@@ -234,7 +234,7 @@ mfa.post('/recovery-codes', requireAuth, async (c) => {
 });
 
 /** 登录第一步的辅助：给已启用两步验证的账号签发 5 分钟挑战票据 */
-export async function issueMfaChallenge(env: Env, user: UserRow): Promise<string> {
+export async function issueMfaChallenge(env: Env, user: Pick<UserRow, 'id' | 'email' | 'role' | 'token_version'>): Promise<string> {
   return signJWT(
     { sub: user.id, email: user.email, role: user.role, tv: user.token_version, purpose: 'mfa' },
     jwtSecret(env),

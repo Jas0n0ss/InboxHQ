@@ -267,7 +267,7 @@ export function IdentityProviders() {
                   <p className="t-caption mb-3 text-fg-3">保存后重新打开编辑，可看到需要填到 IdP 的回调地址。</p>
                 )}
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="邮箱声明" hint="留空依次尝试 email、preferred_username、upn">
+                  <Field label="邮箱声明" hint="留空使用 email，且要求身份源标记 email_verified=true。Entra ID 等不返回该标记的，可填 upn">
                     <input className="input !h-9" value={form.emailClaim} onChange={(e) => setForm({ ...form, emailClaim: e.target.value })} placeholder="email" />
                   </Field>
                   <Field label="Scope">

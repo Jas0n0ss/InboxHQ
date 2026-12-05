@@ -12,7 +12,7 @@ import { Mailboxes } from './settings/Mailboxes';
 import { UsersAdmin } from './settings/Users';
 import { ApiKeys } from './settings/ApiKeys';
 import { MailClients } from './settings/Clients';
-import { MfaSettings } from './settings/Mfa';
+import { MfaSettings, SsoLink } from './settings/Mfa';
 import { ServiceStatus } from './settings/Status';
 
 type Tab = {
@@ -133,7 +133,12 @@ export default function Settings({ tab }: { tab: string }) {
             {current === 'signatures' && <Signatures />}
             {current === 'rules' && <RulesSettings />}
             {current === 'junk' && <JunkSettings />}
-            {current === 'mfa' && <MfaSettings />}
+            {current === 'mfa' && (
+              <>
+                <MfaSettings />
+                <SsoLink />
+              </>
+            )}
             {current === 'status' && <ServiceStatus />}
             {current === 'domains' && <Domains />}
             {current === 'mailboxes' && <Mailboxes />}
