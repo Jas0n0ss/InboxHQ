@@ -1,11 +1,12 @@
-import { Maximize2, Send, Wand2 } from 'lucide-react';
+import { ChevronDown, Maximize2, PenLine, Send, Undo2, Wand2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { AI_ACTIONS } from '../lib/ai-actions';
 import { api } from '../lib/api';
 import { handleMarkdownShortcut } from '../lib/markdown-edit';
 import { useApp } from '../lib/store';
 import type { ComposeInit } from '../lib/types';
 import { MarkdownToolbar } from './MarkdownToolbar';
-import { Segmented, Spinner, useToast } from './ui';
+import { Menu, MenuItem, MenuSep, Segmented, Spinner, SubMenu, useToast } from './ui';
 
 const TONES = [
   { value: 'concise', label: '简洁' },
@@ -14,7 +15,7 @@ const TONES = [
   { value: 'formal', label: '正式' },
 ];
 
-/** 快捷回复：支持 Markdown / 原样 双模式与 AI 语气草稿 */
+/** 快捷回复：支持 Markdown / 原样 双模式，AI 菜单可起草或对正文做改写 */
 export function QuickReply({
   threadId,
   onSent,
@@ -30,14 +31,35 @@ export function QuickReply({
   const { bump } = useApp();
   const [body, setBody] = useState('');
   const [mode, setMode] = useState<'markdown' | 'plain'>(() => (localStorage.getItem('cm.composeMode') as 'markdown' | 'plain') || 'markdown');
-  const [tone, setTone] = useState('professional');
   const [busy, setBusy] = useState<'' | 'ai' | 'send'>('');
+  const [undo, setUndo] = useState<string | null>(null);
   const replyRef = useRef<HTMLTextAreaElement>(null);
 
-  async function aiDraft() {
+  // 手动编辑后不再提供「撤销 AI 修改」，避免把用户自己的改动一起回滚
+  function updateBody(next: string) {
+    setBody(next);
+    setUndo(null);
+  }
+
+  async function aiDraft(tone: string) {
     setBusy('ai');
     try {
       const r = await api.post<{ text: string }>('/ai/reply', { threadId, tone, mode, instructions: body.trim() || undefined });
+      setUndo(body);
+      setBody(r.text);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function aiRewrite(action: string) {
+    if (!body.trim()) return toast('请先输入内容', 'error');
+    setBusy('ai');
+    try {
+      const r = await api.post<{ text: string }>('/ai/rewrite', { text: body, action, mode });
+      setUndo(body);
       setBody(r.text);
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -55,6 +77,7 @@ export function QuickReply({
       await api.post('/compose/send', { ...init, body, mode, to: init.to, cc: [], attachments: [] });
       toast('已发送', 'success');
       setBody('');
+      setUndo(null);
       bump();
       onSent();
     } catch (e) {
@@ -68,7 +91,7 @@ export function QuickReply({
     <div className="card mt-5 rounded-2xl p-3">
       {mode === 'markdown' && (
         <div className="mb-1.5 flex items-center gap-1 overflow-x-auto border-b border-line pb-1.5">
-          <MarkdownToolbar textareaRef={replyRef} value={body} onChange={setBody} compact />
+          <MarkdownToolbar textareaRef={replyRef} value={body} onChange={updateBody} compact />
         </div>
       )}
       <textarea
@@ -76,14 +99,14 @@ export function QuickReply({
         className={`input min-h-[96px] resize-y !bg-transparent !border-0 !shadow-none ${mode === 'markdown' ? 'font-mono !text-[13px]' : ''}`}
         placeholder={mode === 'markdown' ? '快速回复（支持 Markdown）… 也可以写下要点，让 AI 帮你起草' : '快速回复（原样发送）… 也可以写下要点，让 AI 帮你起草'}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(e) => updateBody(e.target.value)}
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
             e.preventDefault();
             void send();
             return;
           }
-          if (mode === 'markdown') handleMarkdownShortcut(e, body, setBody);
+          if (mode === 'markdown') handleMarkdownShortcut(e, body, updateBody);
         }}
         aria-label="快速回复"
       />
@@ -96,18 +119,48 @@ export function QuickReply({
             { value: 'plain', label: '原样发送' },
           ]}
         />
-        <div className="flex items-center gap-1 rounded-[9px] border border-line bg-surface-2 p-0.5">
-          <select className="h-[26px] bg-transparent px-1.5 text-[12px] text-fg-2 outline-none" value={tone} onChange={(e) => setTone(e.target.value)} aria-label="AI 回复语气">
-            {TONES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-          <button className="btn !h-[26px] !px-2 !text-[12px] text-[#af52de] hover:bg-hover" onClick={aiDraft} disabled={!!busy}>
-            {busy === 'ai' ? <Spinner size={13} /> : <Wand2 size={13} />} AI 起草
+
+        <Menu
+          width={200}
+          trigger={() => (
+            <button className="btn !h-[26px] !px-2 !text-[12px] text-[#af52de] hover:bg-hover" disabled={!!busy}>
+              {busy === 'ai' ? <Spinner size={13} /> : <Wand2 size={13} />} AI <ChevronDown size={11} />
+            </button>
+          )}
+        >
+          {(close) => (
+            <>
+              <SubMenu icon={<PenLine size={13} />} label="起草回复">
+                {TONES.map((t) => (
+                  <MenuItem key={t.value} onClick={() => (close(), aiDraft(t.value))}>
+                    {t.label}
+                  </MenuItem>
+                ))}
+              </SubMenu>
+              <MenuSep />
+              {AI_ACTIONS.map((action) => (
+                <MenuItem key={action.id} onClick={() => (close(), aiRewrite(action.id))}>
+                  {action.label}
+                </MenuItem>
+              ))}
+            </>
+          )}
+        </Menu>
+
+        {undo !== null && (
+          <button
+            className="icon-btn"
+            title="撤销 AI 修改"
+            aria-label="撤销 AI 修改"
+            onClick={() => {
+              setBody(undo);
+              setUndo(null);
+            }}
+          >
+            <Undo2 size={14} />
           </button>
-        </div>
+        )}
+
         <div className="flex-1" />
         <button className="icon-btn" title="在写信台中打开（含引用、附件、抄送）" aria-label="展开到写信台" onClick={() => onExpand(body, mode)}>
           <Maximize2 size={15} />

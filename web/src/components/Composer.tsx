@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AI_ACTIONS } from '../lib/ai-actions';
 import { api } from '../lib/api';
 import { clampComposePosition, readComposePosition, saveComposePosition } from '../lib/compose-window';
 import { handleMarkdownShortcut } from '../lib/markdown-edit';
@@ -50,17 +51,6 @@ interface Signature {
   mailbox_id: string | null;
   is_default: number;
 }
-
-const AI_ACTIONS = [
-  { id: 'polish', label: '润色' },
-  { id: 'expand', label: '扩写' },
-  { id: 'fix', label: '纠错' },
-  { id: 'shorten', label: '精简' },
-  { id: 'formal', label: '更正式' },
-  { id: 'friendly', label: '更友好' },
-  { id: 'translate_en', label: '翻译为英文' },
-  { id: 'translate_zh', label: '翻译为中文' },
-];
 
 export default function Composer({ init }: { init: ComposeInit }) {
   const { mailboxes, user, closeComposer, openComposer, bump } = useApp();
