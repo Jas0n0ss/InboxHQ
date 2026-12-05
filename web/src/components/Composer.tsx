@@ -457,7 +457,7 @@ export default function Composer({ init }: { init: ComposeInit }) {
                   <button className={preview === 'off' ? 'on' : ''} onClick={() => setPreview('off')} title="仅编辑">
                     编辑
                   </button>
-                  <button className={`desktop-only ${preview === 'split' ? 'on' : ''}`} onClick={() => setPreview('split')} title="左右分栏实时预览">
+                  <button className={preview === 'split' ? 'on' : ''} onClick={() => setPreview('split')} title="分栏实时预览（窄屏时上下排列）">
                     <Columns2 size={12} /> 分栏
                   </button>
                   <button className={preview === 'only' ? 'on' : ''} onClick={() => setPreview('only')} title="预览收件人看到的效果">
@@ -536,13 +536,13 @@ export default function Composer({ init }: { init: ComposeInit }) {
           </div>
 
           {/* 编辑区 / 预览区 */}
-          <div className="flex min-h-0 flex-1">
+          <div className={`flex min-h-0 flex-1 ${preview === 'split' ? 'flex-col md:flex-row' : ''}`}>
             {preview !== 'only' && (
               <textarea
                 ref={bodyRef}
                 className={`scroll min-h-0 flex-1 resize-none bg-transparent px-5 py-4 outline-none placeholder:text-fg-3 ${
                   mode === 'markdown' ? 'font-mono text-[13px] leading-[1.7]' : 'text-[14px] leading-[1.65]'
-                } ${preview === 'split' ? 'hairline-r' : ''}`}
+                } ${preview === 'split' ? 'border-b border-line md:border-b-0 md:border-r' : ''}`}
                 value={body}
                 onChange={(e) => touch(setBody)(e.target.value)}
                 onKeyDown={(e) => {
