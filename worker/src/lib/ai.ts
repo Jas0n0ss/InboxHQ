@@ -5,6 +5,8 @@ import type { AuthUser, Env } from '../env';
 import { encryptionSecret, HttpError } from './auth';
 import { decryptSecret } from './crypto';
 import { getSetting, setSetting } from './db';
+import { parseJSON } from './util';
+import { sendAdminAlert } from './health';
 
 export type AIProvider = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'openai_compatible';
 
@@ -131,29 +133,181 @@ function isRegionBlockedError(error: unknown): boolean {
   return /location is not supported|not supported for the API use|不支持当前请求所在地区/i.test(message);
 }
 
+/** 渠道故障通知：同一组失败渠道 30 分钟内只发一封，避免每个请求都轰炸管理员 */
+const AI_ALERT_KEY = 'ai_failover_alerts';
+const AI_ALERT_COOLDOWN = 30 * 60 * 1000;
+
+export interface AIChannelFailure {
+  name: string;
+  provider: string;
+  model: string;
+  error: string;
+}
+
+function isAvailabilityFailure(error: Error): boolean {
+  const status = (error as Error & { providerStatus?: number }).providerStatus;
+  if (status && (status >= 500 || [401, 403, 408, 409, 429].includes(status))) return true;
+  return /location is not supported|not supported for the API use|不支持当前请求所在地区|缺少 API Key|缺少 Base URL|无法连接|network|fetch failed|timeout|超时|aborted|HTTP\s*(401|403|408|409|429|5\d\d)|已自动尝试/i.test(
+    error.message,
+  );
+}
+
+async function shouldSendAIFailoverAlert(env: Env, key: string): Promise<boolean> {
+  try {
+    const raw = await getSetting(env, AI_ALERT_KEY);
+    const map = parseJSON<Record<string, number>>(raw, {});
+    const ts = Date.now();
+    if ((map[key] ?? 0) + AI_ALERT_COOLDOWN > ts) return false;
+    map[key] = ts;
+    const trimmed = Object.fromEntries(
+      Object.entries(map)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 20),
+    );
+    await setSetting(env, AI_ALERT_KEY, JSON.stringify(trimmed));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function esc(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function stamp(ts: number): string {
+  return `${new Date(ts).toISOString().replace('T', ' ').slice(0, 19)} UTC`;
+}
+
+/** AI 渠道故障 / 自动切换邮件模板（ai-failover-v1） */
+export function renderAIFailoverEmail(input: {
+  appName: string;
+  at: number;
+  failures: AIChannelFailure[];
+  used: { name: string; provider: string; model: string } | null;
+  action?: string;
+  userEmail?: string;
+}): { subject: string; text: string; html: string } {
+  const { appName, at, failures, used, action, userEmail } = input;
+  const names = failures.map((item) => item.name).join('、');
+  const subject = used
+    ? `[${appName}] AI 渠道故障，已切换：${names} → ${used.name}`
+    : `[${appName}] AI 渠道全部不可用：${names}`;
+
+  const lines = [
+    `${appName} AI 渠道监控`,
+    `时间：${stamp(at)}`,
+    action ? `动作：${action}` : '',
+    userEmail ? `请求账号：${userEmail}` : '',
+    '',
+    '故障渠道：',
+    ...failures.map((item) => `- ${item.name}（${item.provider} · ${item.model || '自动模型'}）：${item.error.slice(0, 300)}`),
+    '',
+    used
+      ? `已自动切换到：${used.name}（${used.provider} · ${used.model || '自动模型'}），本次请求已由该渠道完成。`
+      : '所有已配置的 AI 渠道均调用失败，AI 功能暂时不可用。请检查 API Key、余额、网络或地区限制。',
+    '',
+    '同一组故障渠道 30 分钟内只发送一次通知；本地邮件收发不受影响。',
+    `本邮件由 alert@ 发件账号自动发送，模板 ai-failover-v1。`,
+  ].filter((line) => line !== '');
+
+  const rows = failures
+    .map(
+      (item) => `      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8ed;">${esc(item.name)}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8ed;color:#6e6e73;font-size:12px;">${esc(item.provider)} · ${esc(item.model || '自动模型')}</td>
+        <td style="padding:8px 10px;border-bottom:1px solid #e8e8ed;color:#d70015;font-size:12px;">${esc(item.error.slice(0, 300))}</td>
+      </tr>`,
+    )
+    .join('\n');
+
+  const html = `<!doctype html>
+<html lang="zh-CN"><body style="margin:0;padding:24px;background:#f5f5f7;">
+  <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e8e8ed;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#1d1d1f;">
+    <div style="padding:18px 20px;border-bottom:1px solid #e8e8ed;border-left:4px solid ${used ? '#ff9f0a' : '#d70015'};">
+      <div style="font-size:12px;color:#86868b;letter-spacing:.04em;">${esc(appName)} AI 渠道监控</div>
+      <h1 style="margin:6px 0 0;font-size:19px;">${used ? '渠道故障，已自动切换' : '所有 AI 渠道不可用'}</h1>
+      <div style="margin-top:6px;font-size:13px;color:#6e6e73;">${stamp(at)}</div>
+    </div>
+    <div style="padding:16px 20px;font-size:13px;line-height:1.6;">
+      ${action ? `<p style="margin:0 0 6px;">动作：${esc(action)}${userEmail ? ` · 账号：${esc(userEmail)}` : ''}</p>` : ''}
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead><tr>
+          <th align="left" style="padding:8px 10px;border-bottom:1px solid #d2d2d7;color:#6e6e73;font-weight:600;">故障渠道</th>
+          <th align="left" style="padding:8px 10px;border-bottom:1px solid #d2d2d7;color:#6e6e73;font-weight:600;">服务商 / 模型</th>
+          <th align="left" style="padding:8px 10px;border-bottom:1px solid #d2d2d7;color:#6e6e73;font-weight:600;">错误</th>
+        </tr></thead>
+        <tbody>
+${rows}
+        </tbody>
+      </table>
+      <p style="margin:14px 0 0;">${used ? `已自动切换到 <strong>${esc(used.name)}</strong>（${esc(used.provider)} · ${esc(used.model || '自动模型')}），本次请求已由该渠道完成。` : '所有已配置的 AI 渠道均调用失败，AI 功能暂时不可用。请检查 API Key、余额、网络或地区限制。'}</p>
+      <p style="margin:10px 0 0;color:#6e6e73;font-size:12px;">同一组故障渠道 30 分钟内只发送一次通知；本地邮件收发不受影响。模板 ai-failover-v1。</p>
+    </div>
+  </div>
+</body></html>`;
+
+  return { subject, text: lines.join('\n'), html };
+}
+
+async function notifyAIFailover(
+  env: Env,
+  failures: { cfg: AIConfig; error: Error }[],
+  used: AIConfig | null,
+  context?: { action?: string; userEmail?: string },
+): Promise<void> {
+  if (!failures.some((item) => isAvailabilityFailure(item.error))) return;
+  const key = failures
+    .map((item) => `${item.cfg.provider}:${item.cfg.name}`)
+    .sort()
+    .join('|');
+  if (!(await shouldSendAIFailoverAlert(env, `${key}${used ? '' : '|all'}`))) return;
+
+  const mail = renderAIFailoverEmail({
+    appName: env.APP_NAME || 'InboxHQ',
+    at: Date.now(),
+    failures: failures.map((item) => ({
+      name: item.cfg.name,
+      provider: item.cfg.provider,
+      model: item.cfg.model,
+      error: item.error.message,
+    })),
+    used: used ? { name: used.name, provider: used.provider, model: used.model } : null,
+    action: context?.action,
+    userEmail: context?.userEmail,
+  });
+  await sendAdminAlert(env, { ...mail, tag: 'ai-failover', template: 'ai-failover-v1' });
+}
+
 /**
- * 依次尝试可用渠道。
- * 目前只在 Google Gemini 地区受限时切换，避免把普通失败（如正文过长）误当成渠道故障重试。
+ * 多渠道路由：依次尝试已配置渠道。
+ * 任一渠道失败（地区限制、Key/余额、限流、超时、网络错误等）都会自动换下一个；
+ * 发生切换或全部失败时，发模板化邮件通知管理员。
  */
 export async function withAIFallback<T>(
   env: Env,
   user: AuthUser | null,
   configId: string | null | undefined,
   run: (cfg: AIConfig) => Promise<T>,
+  context?: { action?: string; userEmail?: string },
 ): Promise<{ result: T; cfg: AIConfig }> {
   const configs = await resolveAIConfigCandidates(env, user, configId);
-  let lastError: unknown = null;
+  const failures: { cfg: AIConfig; error: Error }[] = [];
+
   for (let index = 0; index < configs.length; index++) {
     const cfg = configs[index];
     try {
-      return { result: await run(cfg), cfg };
+      const result = await run(cfg);
+      if (failures.length) await notifyAIFailover(env, failures, cfg, context).catch((e) => console.error('ai failover alert failed', e));
+      return { result, cfg };
     } catch (error) {
-      lastError = error;
-      if (!isRegionBlockedError(error)) throw error;
-      if (index < configs.length - 1) console.warn(`AI 渠道 ${cfg.name} 地区受限，尝试下一个渠道`);
+      failures.push({ cfg, error: error instanceof Error ? error : new Error(String(error)) });
+      if (index < configs.length - 1) console.warn(`AI 渠道 ${cfg.name} 调用失败，尝试下一个渠道`);
     }
   }
-  throw lastError ?? new HttpError(502, 'AI 请求失败');
+
+  await notifyAIFailover(env, failures, null, context).catch((e) => console.error('ai failover alert failed', e));
+  throw failures[failures.length - 1]?.error ?? new HttpError(502, 'AI 请求失败');
 }
 
 function trimSlash(s: string): string {
@@ -178,6 +332,7 @@ async function rawChat(
       method: 'POST',
       headers: { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: cfg.model, max_tokens: maxTokens, system: sys, temperature: cfg.temperature, messages }),
+      signal: AbortSignal.timeout(60_000),
     });
     const data = await parse(res, cfg);
     return ((data.content as { type: string; text?: string }[]) || [])
@@ -200,6 +355,7 @@ async function rawChat(
           ...(opts.json ? { responseMimeType: 'application/json' } : {}),
         },
       }),
+      signal: AbortSignal.timeout(60_000),
     });
     const data = await parse(res, cfg);
     const cands = (data.candidates as { content?: { parts?: { text?: string }[] } }[]) || [];
@@ -219,6 +375,7 @@ async function rawChat(
     method: 'POST',
     headers: { Authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(60_000),
   });
   const data = await parse(res, cfg);
   const choices = (data.choices as { message?: { content?: string } }[]) || [];
@@ -239,7 +396,9 @@ async function parse(res: Response, cfg: AIConfig): Promise<Record<string, unkno
     if (cfg.provider === 'gemini' && /location is not supported/i.test(msg)) {
       msg = 'Google Gemini 不支持当前请求所在地区（Cloudflare Worker 出口 IP 所在国家/地区被限制）。请改用 OpenAI、DeepSeek 或 Claude，或把该渠道的 Base URL 指向支持地区的中转代理。';
     }
-    throw new HttpError(502, `AI 请求失败（${cfg.name} · ${res.status}）：${msg}`);
+    const error = new HttpError(502, `AI 请求失败（${cfg.name} · ${res.status}）：${msg}`) as HttpError & { providerStatus?: number };
+    error.providerStatus = res.status;
+    throw error;
   }
   return data;
 }

@@ -400,6 +400,35 @@ async function sendAlert(env: Env, snapshot: ServiceSnapshot, down: ServiceState
   });
 }
 
+/** 通用管理员告警：自动确保 alert@ 发件账号存在，供服务监控与 AI 故障通知共用 */
+export async function sendAdminAlert(
+  env: Env,
+  mail: { subject: string; text: string; html: string; tag: string; template: string },
+): Promise<boolean> {
+  const domain = await primaryDomain(env);
+  if (!domain) return false;
+  const to = await adminRecipient(env);
+  if (!to) return false;
+  const from = await ensureAlertSender(env, domain);
+  await sendEmail(env, {
+    from,
+    to: [{ name: '', address: to }],
+    cc: [],
+    bcc: [],
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+    headers: {
+      'Auto-Submitted': 'auto-generated',
+      'X-InboxHQ-Alert': mail.tag,
+      'X-InboxHQ-Template': mail.template,
+      'X-Entity-Ref-ID': crypto.randomUUID(),
+    },
+    attachments: [],
+  });
+  return true;
+}
+
 /** 跑一轮检查；结果落库，满足条件时发告警或恢复邮件 */
 export async function checkServices(env: Env): Promise<ServiceSnapshot> {
   const previous = await loadServiceSnapshot(env);

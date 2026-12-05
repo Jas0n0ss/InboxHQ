@@ -37,7 +37,7 @@ export async function loadThreadForAI(env: Env, threadId: string): Promise<Threa
 export async function summarizeAndStore(env: Env, threadId: string, user: AuthUser | null, configId?: string | null, applySpam = false) {
   const t = await loadThreadForAI(env, threadId);
   if (!t) return null;
-  const { result: r } = await withAIFallback(env, user, configId, (cfg) => summarizeThread(cfg, t));
+  const { result: r } = await withAIFallback(env, user, configId, (cfg) => summarizeThread(cfg, t), { action: '线程摘要', userEmail: user?.email });
   await env.DB.prepare(
     `UPDATE threads SET ai_summary = ?, ai_todos = ?, ai_category = ?, ai_priority = ?, ai_updated_at = ? WHERE id = ?`,
   )

@@ -41,6 +41,7 @@ ai.post('/reply', async (c) => {
   if (!t) throw new HttpError(404, '线程不存在');
   const { result: text, cfg } = await withAIFallback(c.env, user, b.configId, (config) =>
     replyDraft(config, t, { tone: b.tone || 'professional', instructions: b.instructions, mode: b.mode === 'markdown' ? 'markdown' : 'plain', senderName: user.name }),
+    { action: '起草回复', userEmail: user.email },
   );
   return c.json({ text, model: cfg.model, provider: cfg.provider });
 });
@@ -52,6 +53,7 @@ ai.post('/rewrite', async (c) => {
   if (b.text.length > 20000) throw new HttpError(400, '正文过长（上限 20000 字）');
   const { result: text, cfg } = await withAIFallback(c.env, user, b.configId, (config) =>
     rewriteText(config, b.text, b.action || 'polish', b.mode === 'markdown' ? 'markdown' : 'plain'),
+    { action: '改写正文', userEmail: user.email },
   );
   return c.json({ text, model: cfg.model, provider: cfg.provider });
 });

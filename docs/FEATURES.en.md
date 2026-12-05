@@ -62,10 +62,11 @@ Entry points: the reader toolbar, the AI button in the composer, and Settings �
 
 - **Thread summary**: 3 to 5 sentences, plus to-dos, a category, a priority and labels.
 - **Draft a reply**: pick a tone (concise, professional, friendly, formal, casual) and optionally add points to cover.
-- **Rewrite**: polish, expand, fix errors, shorten, more formal, friendlier, translate to English, translate to Chinese.
+- **Rewrite**: editor-toolbar quick actions for polish, expand, formal, → Chinese and → English (translation detects the source language); fix errors, shorten and friendlier live in the AI menu.
 - **Auto-classification**: with `AI_AUTO_CLASSIFY` on, new mail is summarized and classified in the background as it arrives.
 - **Automatic model choice**: leave the model field empty. The system fetches the provider's model list and switches to a newer model when one is retired.
 - **Global and personal channels**: global channels set up by an admin are available to everyone; personal channels only to their owner.
+- **Channel HA and alerts**: when a channel is unavailable (region limits, key/quota, rate limit, timeout, network or model retirement) the system switches to the next enabled channel. On a switch, or when all channels fail, `alert@` emails `ADMIN_EMAIL` using the `ai-failover-v1` template; the same failure set is notified at most once every 30 minutes.
 
 ## Spam and security
 

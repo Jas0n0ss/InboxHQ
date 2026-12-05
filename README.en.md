@@ -29,7 +29,7 @@ The web interface is in Chinese. The English docs give each menu path in English
 | --- | --- |
 | Mail | Multiple domains, aliases, shared mailboxes, catch-all; thread view and an Outlook-style toolbar |
 | Compose | Markdown rendered to HTML, or plain text sent exactly as typed; formatting toolbar and shortcuts; attachments from your computer, the R2 drive or the original message; drafts save automatically |
-| AI | Thread summaries and to-dos, auto-classification, reply drafts in a chosen tone, polishing and Chinese/English translation; models are discovered automatically and replaced when retired |
+| AI | Thread summaries and to-dos, auto-classification, reply drafts in a chosen tone, polishing and Chinese/English translation; models are discovered automatically; multi-channel failover with email alerts |
 | Spam and security | Verdicts based on SPF / DKIM / DMARC; block list and safe senders; links and images disabled in suspicious mail |
 | Mail clients | Optional IMAP / SMTP gateway for Outlook, iPhone Mail and the Gmail app |
 | R2 drive | Upload, manage and preview images, PDF, Markdown and code; send files as attachments |
