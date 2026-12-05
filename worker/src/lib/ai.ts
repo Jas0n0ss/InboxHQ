@@ -432,8 +432,8 @@ const ACTIONS: Record<string, string> = {
   shorten: '精简这段邮件正文，去掉冗余，保留关键信息',
   formal: '把这段邮件正文改写得更正式、专业',
   friendly: '把这段邮件正文改写得更友好、亲切',
-  translate_en: '把这段邮件正文翻译成自然地道的英文',
-  translate_zh: '把这段邮件正文翻译成自然地道的简体中文',
+  translate_en: '自动识别源语言，把这段邮件正文翻译成自然地道的英文',
+  translate_zh: '自动识别源语言，把这段邮件正文翻译成自然地道的简体中文',
 };
 
 export async function rewriteText(cfg: AIConfig, text: string, action: string, mode: 'markdown' | 'plain'): Promise<string> {

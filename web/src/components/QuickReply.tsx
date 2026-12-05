@@ -1,12 +1,12 @@
-import { ChevronDown, Maximize2, PenLine, Send, Undo2, Wand2 } from 'lucide-react';
+import { Maximize2, PenLine, Send, Undo2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { AI_ACTIONS } from '../lib/ai-actions';
 import { api } from '../lib/api';
 import { handleMarkdownShortcut } from '../lib/markdown-edit';
 import { useApp } from '../lib/store';
 import type { ComposeInit } from '../lib/types';
+import { AiToolbar } from './AiToolbar';
 import { MarkdownToolbar } from './MarkdownToolbar';
-import { Menu, MenuItem, MenuSep, Segmented, Spinner, SubMenu, useToast } from './ui';
+import { MenuItem, Segmented, Spinner, SubMenu, useToast } from './ui';
 
 const TONES = [
   { value: 'concise', label: '简洁' },
@@ -89,11 +89,47 @@ export function QuickReply({
 
   return (
     <div className="card mt-5 rounded-2xl p-3">
-      {mode === 'markdown' && (
-        <div className="mb-1.5 flex items-center gap-1 overflow-x-auto border-b border-line pb-1.5">
-          <MarkdownToolbar textareaRef={replyRef} value={body} onChange={updateBody} compact />
-        </div>
-      )}
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-line pb-1.5">
+        {mode === 'markdown' && (
+          <>
+            <MarkdownToolbar textareaRef={replyRef} value={body} onChange={updateBody} compact />
+            <span className="mx-1 h-4 w-px flex-none bg-line" aria-hidden="true" />
+          </>
+        )}
+        <AiToolbar
+          busy={busy === 'ai'}
+          onAction={aiRewrite}
+          compact
+          renderExtra={(close) => (
+            <SubMenu icon={<PenLine size={13} />} label="起草回复">
+              {TONES.map((t) => (
+                <MenuItem
+                  key={t.value}
+                  onClick={() => {
+                    close();
+                    void aiDraft(t.value);
+                  }}
+                >
+                  {t.label}
+                </MenuItem>
+              ))}
+            </SubMenu>
+          )}
+        />
+        {undo !== null && (
+          <button
+            className="btn btn-ghost !h-[26px] !px-2"
+            title="撤销 AI 修改"
+            aria-label="撤销 AI 修改"
+            onClick={() => {
+              setBody(undo);
+              setUndo(null);
+            }}
+          >
+            <Undo2 size={13} />
+          </button>
+        )}
+      </div>
       <textarea
         ref={replyRef}
         className={`input min-h-[96px] resize-y !bg-transparent !border-0 !shadow-none ${mode === 'markdown' ? 'font-mono !text-[13px]' : ''}`}
@@ -119,47 +155,6 @@ export function QuickReply({
             { value: 'plain', label: '原样发送' },
           ]}
         />
-
-        <Menu
-          width={200}
-          trigger={() => (
-            <button className="btn !h-[26px] !px-2 !text-[12px] text-[#af52de] hover:bg-hover" disabled={!!busy}>
-              {busy === 'ai' ? <Spinner size={13} /> : <Wand2 size={13} />} AI <ChevronDown size={11} />
-            </button>
-          )}
-        >
-          {(close) => (
-            <>
-              <SubMenu icon={<PenLine size={13} />} label="起草回复">
-                {TONES.map((t) => (
-                  <MenuItem key={t.value} onClick={() => (close(), aiDraft(t.value))}>
-                    {t.label}
-                  </MenuItem>
-                ))}
-              </SubMenu>
-              <MenuSep />
-              {AI_ACTIONS.map((action) => (
-                <MenuItem key={action.id} onClick={() => (close(), aiRewrite(action.id))}>
-                  {action.label}
-                </MenuItem>
-              ))}
-            </>
-          )}
-        </Menu>
-
-        {undo !== null && (
-          <button
-            className="icon-btn"
-            title="撤销 AI 修改"
-            aria-label="撤销 AI 修改"
-            onClick={() => {
-              setBody(undo);
-              setUndo(null);
-            }}
-          >
-            <Undo2 size={14} />
-          </button>
-        )}
 
         <div className="flex-1" />
         <button className="icon-btn" title="在写信台中打开（含引用、附件、抄送）" aria-label="展开到写信台" onClick={() => onExpand(body, mode)}>

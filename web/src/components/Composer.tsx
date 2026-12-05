@@ -10,7 +10,6 @@
 import { renderMarkdownEmail } from '@shared/markdown';
 import {
   CheckCheck,
-  ChevronDown,
   Clock,
   Columns2,
   Eye,
@@ -24,12 +23,11 @@ import {
   Send,
   Trash2,
   Undo2,
-  Wand2,
   X,
 } from 'lucide-react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AI_ACTIONS } from '../lib/ai-actions';
+import { AiToolbar } from './AiToolbar';
 import { api } from '../lib/api';
 import { clampComposePosition, readComposePosition, saveComposePosition } from '../lib/compose-window';
 import { handleMarkdownShortcut } from '../lib/markdown-edit';
@@ -500,35 +498,39 @@ export default function Composer({ init }: { init: ComposeInit }) {
                   </>
                 )}
               </Menu>
-              <Menu
-                width={180}
-                trigger={() => (
-                  <button className="btn btn-ghost !h-[30px] !px-2 !text-[#af52de]" disabled={aiBusy}>
-                    {aiBusy ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} AI <ChevronDown size={12} />
-                  </button>
-                )}
-              >
-                {(closeMenu) => (
-                  <>
-                    {AI_ACTIONS.map((a) => (
-                      <MenuItem key={a.id} onClick={() => (closeMenu(), aiRewrite(a.id))}>
-                        {a.label}
-                      </MenuItem>
-                    ))}
-                  </>
-                )}
-              </Menu>
-              {undo !== null && (
-                <button className="btn btn-ghost !h-[30px] !px-2" onClick={() => (touch(setBody)(undo), setUndo(null))}>
-                  <Undo2 size={13} /> 撤销 AI 修改
-                </button>
-              )}
             </div>
 
             {mode === 'markdown' && preview !== 'only' && (
-              <div className="hairline-b flex flex-none items-center gap-2 overflow-x-auto px-3 py-1">
+              <div className="hairline-b flex flex-none flex-wrap items-center gap-x-1 gap-y-0.5 px-3 py-1">
                 <MarkdownToolbar textareaRef={bodyRef} value={body} onChange={touch(setBody)} compact />
-                <span className="t-footnote desktop-only ml-auto flex-none text-fg-3">Ctrl/⌘+B 加粗 · K 链接 · Shift+8 列表</span>
+                <span className="mx-1 h-4 w-px flex-none bg-line" aria-hidden="true" />
+                <AiToolbar onAction={aiRewrite} busy={aiBusy} compact />
+                {undo !== null && (
+                  <button
+                    className="btn btn-ghost !h-[26px] !px-2"
+                    title="撤销 AI 修改"
+                    aria-label="撤销 AI 修改"
+                    onClick={() => (touch(setBody)(undo), setUndo(null))}
+                  >
+                    <Undo2 size={13} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {mode === 'plain' && preview !== 'only' && (
+              <div className="hairline-b flex flex-none items-center gap-1 px-3 py-1">
+                <AiToolbar onAction={aiRewrite} busy={aiBusy} compact />
+                {undo !== null && (
+                  <button
+                    className="btn btn-ghost !h-[26px] !px-2"
+                    title="撤销 AI 修改"
+                    aria-label="撤销 AI 修改"
+                    onClick={() => (touch(setBody)(undo), setUndo(null))}
+                  >
+                    <Undo2 size={13} />
+                  </button>
+                )}
               </div>
             )}
           </div>
