@@ -33,6 +33,7 @@
 | R2 云盘 | 上传、管理、在线预览图片、PDF、Markdown、代码；文件直接作为附件发送 |
 | 服务监控 | D1、R2、MX、IMAP 网关、发信渠道与 AI 服务的状态、延迟、最后检查；异常时自动由 `alert@` 发模板邮件给管理员，支持测试告警 |
 | 外观 | 浅色、深色、跟随系统；10 款内置壁纸，可上传自己的图片 |
+| PWA | 可安装到桌面或主屏幕，独立窗口运行；设置 → 通用提供安装入口，iOS 用 Safari 分享菜单添加 |
 | 账号 | 公开注册默认关闭，可在设置里开启并限定域名；PBKDF2 密码哈希、JWT 会话、可吊销的 API Key；TOTP 两步验证与一次性恢复码 |
 | 身份源 | 支持 Azure AD / Entra ID、Google Workspace、Keycloak、Okta 等 OIDC 登录与 LDAP 企业账号登录，首次登录可按邮箱自动建号 |
 
@@ -72,6 +73,12 @@
   <tr>
     <td align="center"><sub>企业账号登录入口</sub></td>
     <td align="center"><sub>深色模式</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/pwa.jpg" alt="安装为应用（PWA）" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>安装为应用：设置 → 通用 → 安装到桌面</sub></td>
   </tr>
 </table>
 

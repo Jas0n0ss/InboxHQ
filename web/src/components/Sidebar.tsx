@@ -2,6 +2,7 @@ import {
   Archive,
   ChevronsUpDown,
   Contact,
+  Download,
   FileEdit,
   HardDrive,
   Inbox,
@@ -22,6 +23,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
 import { navigate } from '../lib/router';
+import { usePwaInstall } from '../lib/pwa';
 import { useApp } from '../lib/store';
 import { useTheme } from '../lib/theme';
 import { Menu, MenuItem, MenuSep, Segmented } from './ui';
@@ -48,6 +50,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export default function Sidebar({ route }: { route: string[] }) {
   const { user, appName, counts, logout, openComposer, dataVersion } = useApp();
   const { pref, setPref } = useTheme();
+  const { canInstall, installed, install } = usePwaInstall();
   const [section, sub] = route;
   const folder = section === 'mail' || !section ? sub || 'inbox' : '';
   const go = (f: string) => navigate(`mail/${f}`);
@@ -122,6 +125,15 @@ export default function Sidebar({ route }: { route: string[] }) {
           <NavItem icon={<Settings size={15} />} label="设置" active={section === 'settings'} onClick={() => navigate('settings/general')} />
         </Section>
       </nav>
+
+      {canInstall && !installed && (
+        <button
+          className="hairline-t flex w-full items-center gap-2 px-4 py-2.5 text-left text-[12px] font-medium text-accent transition-colors hover:bg-hover"
+          onClick={() => void install()}
+        >
+          <Download size={14} /> 安装到桌面
+        </button>
+      )}
 
       <div className="hairline-t flex items-center justify-between px-4 py-2.5">
         <span className="t-caption text-fg-3">外观</span>

@@ -3,6 +3,10 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// 保留一个 fetch 监听器：部分浏览器把它作为「可安装」的必要条件。
+// 不做任何缓存/改写，页面和 API 仍然全部走网络，避免装到旧版本。
+self.addEventListener('fetch', () => {});
+
 // 点击通知：切回已打开的窗口，没有就新开收件箱
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

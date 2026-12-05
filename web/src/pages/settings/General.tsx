@@ -7,6 +7,7 @@ import { useApp } from '../../lib/store';
 import { useTheme } from '../../lib/theme';
 import { setWallpaper, uploadWallpaper, useWallpaper, WALLPAPERS } from '../../lib/wallpaper';
 import { Group, Row } from './shared';
+import { InstallApp } from './InstallApp';
 
 function WallpaperPicker() {
   const toast = useToast();
@@ -124,6 +125,8 @@ export function General() {
 
   return (
     <>
+      <InstallApp />
+
       <Group title="外观" desc="遵循 Apple 设计规范的浅色 / 深色外观，可跟随系统自动切换">
         <Row first label="外观模式">
           <Segmented

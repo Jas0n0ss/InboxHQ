@@ -35,6 +35,7 @@ The web interface is in Chinese. The English docs give each menu path in English
 | R2 drive | Upload, manage and preview images, PDF, Markdown and code; send files as attachments |
 | Service status | Status, latency and last check for D1, R2, MX, the IMAP gateway, the sending provider and AI; automatic templated alerts from `alert@` to the admin, plus a test alert |
 | Appearance | Light, dark or follow the system; 10 built-in wallpapers, or upload your own |
+| PWA | Install to the desktop or home screen and run in its own window; Settings → General has the install entry, and iOS uses Safari's Share menu |
 | Accounts | Public sign-up is off by default and can be turned on in Settings for chosen domains; PBKDF2 password hashes, JWT sessions, revocable API keys; TOTP two-step verification with one-time recovery codes |
 | Identity providers | OIDC sign-in for Azure AD / Entra ID, Google Workspace, Keycloak and Okta, plus LDAP corporate accounts; accounts can be provisioned on first sign-in |
 
@@ -74,6 +75,12 @@ See [docs/FEATURES.en.md](docs/FEATURES.en.md) for the full list.
   <tr>
     <td align="center"><sub>Enterprise sign-in entry</sub></td>
     <td align="center"><sub>Dark theme</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/pwa.jpg" alt="Install as an app (PWA)" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Install as an app: Settings → General → Install to desktop</sub></td>
   </tr>
 </table>
 

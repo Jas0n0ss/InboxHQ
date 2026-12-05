@@ -151,3 +151,14 @@ Entry point: Settings → General (通用).
 - **Upload your own wallpaper**: PNG, JPEG, WebP, GIF or AVIF up to 8 MB. It is stored in R2 and follows you to other devices.
 - **Background dimming**: 0 to 80%. Turn it up when a busy wallpaper makes text hard to read.
 - **Default body mode**: whether new messages start in Markdown or plain mode.
+
+## Install as an app (PWA)
+
+Entry point: Settings → General (通用) → Install to desktop (安装到桌面).
+
+- **Chrome / Edge**: click Install to use the browser's install prompt, then open InboxHQ in its own window from the desktop or launcher. The install icon in the address bar works too.
+- **iPhone / iPad**: Safari Share → Add to Home Screen → Add.
+- **Notifications**: once installed, new mail can raise a system notification while the page is in the background; allow notification permission.
+- **No mail caching**: the service worker only handles installation and notifications. It does not cache pages or API data, so every launch reads fresh data from the server.
+
+![Install as an app](images/pwa.jpg)

@@ -4,6 +4,7 @@ import App from './App';
 import { ToastProvider } from './components/ui';
 import './index.css';
 import { AppProvider } from './lib/store';
+import './lib/pwa';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
