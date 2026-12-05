@@ -1,6 +1,6 @@
 # InboxHQ to-do list
 
-[简体中文](TODO.md) · **English**
+**English** · [简体中文](TODO.md)
 
 ## IMAP / SMTP support for Outlook and phone mail apps
 

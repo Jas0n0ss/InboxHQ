@@ -1,6 +1,6 @@
 # InboxHQ AI design
 
-[简体中文](AI.md) · **English**
+**English** · [简体中文](AI.md)
 
 The AI code lives in three files:
 

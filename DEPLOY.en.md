@@ -1,6 +1,6 @@
 # InboxHQ deployment guide
 
-[简体中文](DEPLOY.md) · **English**
+**English** · [简体中文](DEPLOY.md)
 
 InboxHQ runs on one Cloudflare Worker: Hono serves the `/api/*` endpoints, Workers Assets hosts the React frontend, and the `email()` handler receives mail from Email Routing. Metadata is stored in D1; raw `.eml` files, attachments and drive files are stored in R2; mail is sent through Resend.
 

@@ -1,6 +1,6 @@
 # InboxHQ architecture
 
-[简体中文](ARCHITECTURE.md) · **English**
+**English** · [简体中文](ARCHITECTURE.md)
 
 InboxHQ has no server of its own. One Cloudflare Worker does four jobs: it receives mail from Email Routing, sends mail through Resend, serves the `/api` endpoints and hosts the static frontend. Data lives in D1 (structured data) and R2 (raw messages, attachments, drive files and wallpapers).
 

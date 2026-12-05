@@ -4,12 +4,12 @@
 
 # InboxHQ
 
-**简体中文** · [English](README.en.md)
+**English** · [简体中文](README.zh.md)
 
-**跑在 Cloudflare 上的多域名邮件与文件工作台**
+**A multi-domain mail and file workspace that runs on Cloudflare**
 
-不用自己的服务器：一个 Worker 加上 D1、R2、Email Routing 和 Resend，就能收发邮件、存文件、用 AI 处理邮件。<br/>
-需要在 Outlook 和手机上收发时，再加一个可选的 IMAP / SMTP 网关。
+No server of your own: one Worker plus D1, R2, Email Routing and Resend handles sending and receiving mail, file storage and AI help with your mail.<br/>
+Add the optional IMAP / SMTP gateway when you want to use Outlook or your phone's mail app.
 
 <p>
   <img alt="Cloudflare Workers" src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white" />
@@ -17,73 +17,75 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" />
 </p>
 
-<img src="docs/images/mail-light.jpg" alt="InboxHQ 收件箱（浅色，山峦壁纸）" width="100%" />
+<img src="docs/images/mail-light.jpg" alt="InboxHQ inbox (light theme, mountain wallpaper)" width="100%" />
 
 </div>
 
-## 功能
+The web interface is in Chinese. The English docs give each menu path in English with the Chinese label in parentheses, so you can find it on screen.
 
-| 模块 | 说明 |
+## Features
+
+| Area | What it does |
 | --- | --- |
-| 邮件 | 多域名、邮箱别名、共享邮箱、catch-all；线程视图，仿 Outlook 的工具栏 |
-| 写信 | Markdown 渲染成 HTML 发送，或原样发送纯文本；格式工具栏与快捷键、AI 快捷动作、可拖动浮窗；附件可来自本地、R2 云盘或原邮件；草稿自动保存 |
-| AI | 线程摘要与待办、自动分类、按语气起草回复、润色和中英互译；模型自动发现；多渠道故障自动切换并邮件告警 |
-| 垃圾邮件与安全 | 按 SPF / DKIM / DMARC 判定；拦截名单与安全发件人名单；可疑邮件禁用链接和图片 |
-| 邮件客户端 | 可选的 IMAP / SMTP 网关，在 Outlook、iPhone 邮件、Gmail App 里收发 |
-| R2 云盘 | 上传、管理、在线预览图片、PDF、Markdown、代码；文件直接作为附件发送 |
-| 服务监控 | D1、R2、MX、IMAP 网关、发信渠道与 AI 服务的状态、延迟、最后检查；异常时自动由 `alert@` 发模板邮件给管理员，支持测试告警 |
-| 外观 | 浅色、深色、跟随系统；10 款内置壁纸，可上传自己的图片 |
-| 账号 | 公开注册默认关闭，可在设置里开启并限定域名；PBKDF2 密码哈希、JWT 会话、可吊销的 API Key；TOTP 两步验证与一次性恢复码 |
-| 身份源 | 支持 Azure AD / Entra ID、Google Workspace、Keycloak、Okta 等 OIDC 登录与 LDAP 企业账号登录，首次登录可按邮箱自动建号 |
+| Mail | Multiple domains, aliases, shared mailboxes, catch-all; thread view and an Outlook-style toolbar |
+| Compose | Markdown rendered to HTML, or plain text sent exactly as typed; formatting toolbar and shortcuts, quick AI actions, draggable window; attachments from your computer, the R2 drive or the original message; drafts save automatically |
+| AI | Thread summaries and to-dos, auto-classification, reply drafts in a chosen tone, polishing and Chinese/English translation; models are discovered automatically; multi-channel failover with email alerts |
+| Spam and security | Verdicts based on SPF / DKIM / DMARC; block list and safe senders; links and images disabled in suspicious mail |
+| Mail clients | Optional IMAP / SMTP gateway for Outlook, iPhone Mail and the Gmail app |
+| R2 drive | Upload, manage and preview images, PDF, Markdown and code; send files as attachments |
+| Service status | Status, latency and last check for D1, R2, MX, the IMAP gateway, the sending provider and AI; automatic templated alerts from `alert@` to the admin, plus a test alert |
+| Appearance | Light, dark or follow the system; 10 built-in wallpapers, or upload your own |
+| Accounts | Public sign-up is off by default and can be turned on in Settings for chosen domains; PBKDF2 password hashes, JWT sessions, revocable API keys; TOTP two-step verification with one-time recovery codes |
+| Identity providers | OIDC sign-in for Azure AD / Entra ID, Google Workspace, Keycloak and Okta, plus LDAP corporate accounts; accounts can be provisioned on first sign-in |
 
-完整功能说明见 [docs/FEATURES.md](docs/FEATURES.md)。
+See [docs/FEATURES.en.md](docs/FEATURES.en.md) for the full list.
 
-## 最近更新（2026-12-05）
+## Recent updates (2026-12-05)
 
-- **登录与身份**：TOTP 两步验证与一次性恢复码；企业身份源支持 Azure AD / Entra ID、Google Workspace、Keycloak、Okta 等 OIDC 和 LDAP，首次登录可按邮箱自动建号。
-- **写信体验**：Markdown 格式工具栏、AI 快捷动作（润色 / 扩写 / 正式 / 中英互译）、可拖动浮窗；窄屏分栏预览改为上下排列。
-- **服务监控**：D1、R2、MX、IMAP、Resend、AI 服务的状态与延迟；异常由 `alert@` 自动告警，状态页支持发送测试告警。
-- **AI 高可用**：Gemini 等渠道不可用时自动切换到其他已配置渠道并邮件通知管理员；同一组故障 30 分钟内只通知一次。
-- **设置导航**：设置页改为左侧分组导航，账户设置与管理功能分开。
+- **Sign-in and identity**: TOTP two-step verification with recovery codes; enterprise sign-in through Azure AD / Entra ID, Google Workspace, Keycloak, Okta and other OIDC providers, plus LDAP; accounts can be provisioned on first sign-in.
+- **Composing**: Markdown formatting toolbar, quick AI actions (polish / expand / formal / Chinese–English translation) and a draggable window; split preview stacks vertically on narrow screens.
+- **Service monitoring**: status and latency for D1, R2, MX, IMAP, Resend and AI; failures trigger templated alerts from `alert@`, and the status page can send a test alert.
+- **AI high availability**: when Gemini or another channel is unavailable, requests fail over to the next configured channel and the admin gets an email; the same failure set is notified at most once every 30 minutes.
+- **Settings navigation**: settings use a grouped left rail that separates account settings from admin tools.
 
-## 截图
+## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/compose-ai.jpg" alt="写信台：格式工具栏与 AI 快捷动作" /></td>
-    <td width="50%"><img src="docs/images/status.jpg" alt="服务状态与告警" /></td>
+    <td width="50%"><img src="docs/images/compose-ai.jpg" alt="Composer: formatting toolbar and quick AI actions" /></td>
+    <td width="50%"><img src="docs/images/status.jpg" alt="Service status and alerts" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>写信：格式工具栏与 AI 快捷动作</sub></td>
-    <td align="center"><sub>服务状态与告警</sub></td>
+    <td align="center"><sub>Composer: formatting toolbar and quick AI actions</sub></td>
+    <td align="center"><sub>Service status and alerts</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/identity.jpg" alt="企业身份源" /></td>
-    <td width="50%"><img src="docs/images/mfa.jpg" alt="两步验证" /></td>
+    <td width="50%"><img src="docs/images/identity.jpg" alt="Enterprise identity providers" /></td>
+    <td width="50%"><img src="docs/images/mfa.jpg" alt="Two-step verification" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>企业身份源（OIDC / LDAP）</sub></td>
-    <td align="center"><sub>两步验证</sub></td>
+    <td align="center"><sub>Enterprise identity providers (OIDC / LDAP)</sub></td>
+    <td align="center"><sub>Two-step verification</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/login-sso.jpg" alt="企业账号登录" /></td>
-    <td width="50%"><img src="docs/images/mail-dark.jpg" alt="深色模式" /></td>
+    <td width="50%"><img src="docs/images/login-sso.jpg" alt="Enterprise sign-in" /></td>
+    <td width="50%"><img src="docs/images/mail-dark.jpg" alt="Dark theme" /></td>
   </tr>
   <tr>
-    <td align="center"><sub>企业账号登录入口</sub></td>
-    <td align="center"><sub>深色模式</sub></td>
+    <td align="center"><sub>Enterprise sign-in entry</sub></td>
+    <td align="center"><sub>Dark theme</sub></td>
   </tr>
 </table>
 
-<sub>截图中的邮箱地址已做马赛克处理。</sub>
+<sub>Email addresses in the screenshots are pixelated.</sub>
 
-## 架构
+## Architecture
 
 ```mermaid
 flowchart LR
-    Sender[外部发件人] --> ER[Email Routing] --> W
-    Browser[浏览器<br/>React 应用] --> W
-    Client[Outlook / 手机邮件 App] -.->|IMAP · SMTP| GW[网关<br/>可选，Docker]
+    Sender[External sender] --> ER[Email Routing] --> W
+    Browser[Browser<br/>React app] --> W
+    Client[Outlook / phone mail app] -.->|IMAP · SMTP| GW[Gateway<br/>optional, Docker]
     GW -.->|HTTPS| W
 
     subgraph CF[Cloudflare]
@@ -94,73 +96,73 @@ flowchart LR
 
     W --> D1
     W --> R2
-    W --> Resend[Resend 发信]
-    W --> AI[AI 服务商]
+    W --> Resend[Resend sending]
+    W --> AI[AI providers]
 ```
 
-| 层 | 选型 |
+| Layer | Stack |
 | --- | --- |
-| 后端 | Cloudflare Workers、Hono 4、D1、R2、Email Routing、`postal-mime` |
-| 发信 | Resend |
-| 前端 | React 19、Vite 8、Tailwind CSS 4、lucide-react |
-| 渲染 | `marked`、DOMPurify、highlight.js |
-| AI | OpenAI、Claude、Gemini、DeepSeek、任意 OpenAI 兼容接口 |
-| 客户端网关 | Node.js、`smtp-server`、自研 IMAP4rev1 服务端 |
-| 加密 | Web Crypto：PBKDF2、HS256 JWT、AES-GCM |
+| Backend | Cloudflare Workers, Hono 4, D1, R2, Email Routing, `postal-mime` |
+| Sending | Resend |
+| Frontend | React 19, Vite 8, Tailwind CSS 4, lucide-react |
+| Rendering | `marked`, DOMPurify, highlight.js |
+| AI | OpenAI, Claude, Gemini, DeepSeek, any OpenAI-compatible API |
+| Client gateway | Node.js, `smtp-server`, a custom IMAP4rev1 server |
+| Crypto | Web Crypto: PBKDF2, HS256 JWT, AES-GCM |
 
-## 快速开始
+## Quick start
 
 ```bash
 npm install
-cp .env.example .dev.vars   # 填入管理员账号、JWT_SECRET、ENCRYPTION_KEY
+cp .env.example .dev.vars   # fill in the admin account, JWT_SECRET, ENCRYPTION_KEY
 npm run db:migrate:local
 npm run dev
 ```
 
-打开 `http://localhost:5173`，用 `.dev.vars` 里的 `ADMIN_EMAIL` 和 `ADMIN_PASSWORD` 登录。本地开发可设 `SEND_PROVIDER=log`，邮件只打印到控制台，不会真正发出。
+Open `http://localhost:5173` and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.dev.vars`. For local development you can set `SEND_PROVIDER=log`: outgoing mail is printed to the console and never sent.
 
-部署到 Cloudflare：
+Deploy to Cloudflare:
 
 ```bash
-npm run setup     # 创建 D1 / R2 并执行远程迁移
-npm run deploy    # 构建并部署
+npm run setup     # create D1 / R2 and run remote migrations
+npm run deploy    # build and deploy
 ```
 
-再配置 Email Routing 和 Resend，完整步骤见 [DEPLOY.md](DEPLOY.md)。
+Then set up Email Routing and Resend. The full steps are in [DEPLOY.en.md](DEPLOY.en.md).
 
-### 可选：IMAP / SMTP 网关
+### Optional: IMAP / SMTP gateway
 
-网关镜像由 GitHub Actions 自动构建（`ghcr.io/jas0n0ss/inboxhq-gateway`），证书由 compose 里的 certbot 容器通过 Cloudflare DNS 验证自动申请和续期。服务器上只需要 Docker：
+GitHub Actions builds the gateway image (`ghcr.io/jas0n0ss/inboxhq-gateway`). A certbot container in the compose file gets and renews the certificate through Cloudflare DNS validation. The server only needs Docker:
 
 ```bash
 cd gateway
-cp .env.example .env    # 填 MAIL_HOST、INBOXHQ_URL、CF_API_TOKEN
+cp .env.example .env    # fill in MAIL_HOST, INBOXHQ_URL, CF_API_TOKEN
 docker compose up -d
 ```
 
-DNS、防火墙、API 令牌权限、WAF 放行等完整步骤见 [DEPLOY.md 第 7 节](DEPLOY.md#7-imap--smtp-网关outlook手机邮件-app)。
+DNS, firewall, API token permissions and WAF exceptions are covered in [section 7 of DEPLOY.en.md](DEPLOY.en.md#7-imap--smtp-gateway-outlook-phone-mail-apps).
 
-## 文档
+## Documentation
 
-| 文档 | 内容 |
+| Document | Contents |
 | --- | --- |
-| [DEPLOY.md](DEPLOY.md) | 本地开发、部署、DNS 与 Resend、API 接口、IMAP / SMTP 网关部署 |
-| [docs/FEATURES.md](docs/FEATURES.md) | 全部功能和入口 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架构图、收发信流程、数据模型、IMAP UID 设计、安全设计 |
-| [docs/AI.md](docs/AI.md) | AI 渠道、模型自动回退、全部提示词原文与设计理由 |
-| [docs/TODO.md](docs/TODO.md) | 待办清单 |
+| [DEPLOY.en.md](DEPLOY.en.md) | Local development, deployment, DNS and Resend, the API, deploying the IMAP / SMTP gateway |
+| [docs/FEATURES.en.md](docs/FEATURES.en.md) | Every feature and where to find it |
+| [docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md) | Architecture diagrams, mail flows, data model, IMAP UID design, security |
+| [docs/AI.en.md](docs/AI.en.md) | AI providers, automatic model fallback, every prompt and why it is written that way |
+| [docs/TODO.en.md](docs/TODO.en.md) | To-do list |
 
-## 常用命令
+## Common commands
 
-| 命令 | 作用 |
+| Command | Purpose |
 | --- | --- |
-| `npm run dev` | 本地开发（Worker :8787 + Vite :5173） |
-| `npm run build` | 类型检查并构建前端 |
-| `npm run setup` | 创建 D1 / R2 并执行远程迁移 |
-| `npm run db:migrate:local` / `:remote` | 应用数据库迁移 |
-| `npm run admin:init:local` / `:remote` | 初始化或重置管理员 |
-| `npm run deploy` | 构建并部署到 Cloudflare |
+| `npm run dev` | Local development (Worker :8787 + Vite :5173) |
+| `npm run build` | Type-check and build the frontend |
+| `npm run setup` | Create D1 / R2 and run remote migrations |
+| `npm run db:migrate:local` / `:remote` | Apply database migrations |
+| `npm run admin:init:local` / `:remote` | Create or reset the admin account |
+| `npm run deploy` | Build and deploy to Cloudflare |
 
-## 安全提示
+## Security
 
-`.dev.vars`、`.env` 已在 `.gitignore` 中，不要提交。线上的管理员密码、`JWT_SECRET`、`ENCRYPTION_KEY`、`RESEND_API_KEY` 用 `wrangler secret put` 设置。
+`.dev.vars` and `.env` are in `.gitignore`; never commit them. In production, set the admin password, `JWT_SECRET`, `ENCRYPTION_KEY` and `RESEND_API_KEY` with `wrangler secret put`.

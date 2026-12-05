@@ -1,6 +1,6 @@
 # InboxHQ features
 
-[简体中文](FEATURES.md) · **English**
+**English** · [简体中文](FEATURES.md)
 
 Grouped by task, with the place in the interface where each feature lives. The interface is in Chinese, so menu paths show the Chinese label in parentheses. Deployment and configuration are in [DEPLOY.en.md](../DEPLOY.en.md); how things work is in [ARCHITECTURE.en.md](ARCHITECTURE.en.md).
 
