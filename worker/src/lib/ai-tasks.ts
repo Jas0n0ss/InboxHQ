@@ -1,5 +1,5 @@
 import type { AuthUser, Env } from '../env';
-import { resolveAIConfig, summarizeThread, type ThreadForAI } from './ai';
+import { summarizeThread, withAIFallback, type ThreadForAI } from './ai';
 import { loadBody } from './db';
 import { htmlToText } from './util';
 
@@ -37,8 +37,7 @@ export async function loadThreadForAI(env: Env, threadId: string): Promise<Threa
 export async function summarizeAndStore(env: Env, threadId: string, user: AuthUser | null, configId?: string | null, applySpam = false) {
   const t = await loadThreadForAI(env, threadId);
   if (!t) return null;
-  const cfg = await resolveAIConfig(env, user, configId);
-  const r = await summarizeThread(cfg, t);
+  const { result: r } = await withAIFallback(env, user, configId, (cfg) => summarizeThread(cfg, t));
   await env.DB.prepare(
     `UPDATE threads SET ai_summary = ?, ai_todos = ?, ai_category = ?, ai_priority = ?, ai_updated_at = ? WHERE id = ?`,
   )

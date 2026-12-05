@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../env';
-import { resolveAIConfig, replyDraft, rewriteText } from '../lib/ai';
+import { replyDraft, rewriteText, withAIFallback } from '../lib/ai';
 import { loadThreadForAI, summarizeAndStore } from '../lib/ai-tasks';
 import { currentUser, HttpError } from '../lib/auth';
 import { assertThreadAccess } from './threads';
@@ -39,8 +39,9 @@ ai.post('/reply', async (c) => {
   await assertThreadAccess(c.env, user, b.threadId);
   const t = await loadThreadForAI(c.env, b.threadId);
   if (!t) throw new HttpError(404, '线程不存在');
-  const cfg = await resolveAIConfig(c.env, user, b.configId);
-  const text = await replyDraft(cfg, t, { tone: b.tone || 'professional', instructions: b.instructions, mode: b.mode === 'markdown' ? 'markdown' : 'plain', senderName: user.name });
+  const { result: text, cfg } = await withAIFallback(c.env, user, b.configId, (config) =>
+    replyDraft(config, t, { tone: b.tone || 'professional', instructions: b.instructions, mode: b.mode === 'markdown' ? 'markdown' : 'plain', senderName: user.name }),
+  );
   return c.json({ text, model: cfg.model, provider: cfg.provider });
 });
 
@@ -49,8 +50,9 @@ ai.post('/rewrite', async (c) => {
   const b = await c.req.json<{ text: string; action?: string; mode?: 'markdown' | 'plain'; configId?: string }>();
   if (!b.text?.trim()) throw new HttpError(400, '请先输入正文');
   if (b.text.length > 20000) throw new HttpError(400, '正文过长（上限 20000 字）');
-  const cfg = await resolveAIConfig(c.env, user, b.configId);
-  const text = await rewriteText(cfg, b.text, b.action || 'polish', b.mode === 'markdown' ? 'markdown' : 'plain');
+  const { result: text, cfg } = await withAIFallback(c.env, user, b.configId, (config) =>
+    rewriteText(config, b.text, b.action || 'polish', b.mode === 'markdown' ? 'markdown' : 'plain'),
+  );
   return c.json({ text, model: cfg.model, provider: cfg.provider });
 });
 

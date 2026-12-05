@@ -102,6 +102,60 @@ export async function resolveAIConfig(env: Env, user: AuthUser | null, configId?
   throw new HttpError(400, '尚未配置 AI 服务。请在「设置 → AI 助手」中添加渠道，或设置 AI_API_KEY 环境变量');
 }
 
+/** 所有可用渠道，按「指定 > 用户默认 > 全局默认 > 其他 > 环境变量」排序 */
+export async function resolveAIConfigCandidates(env: Env, user: AuthUser | null, configId?: string | null): Promise<AIConfig[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT * FROM ai_configs WHERE is_enabled = 1 AND (user_id = ? OR user_id IS NULL)
+     ORDER BY (user_id IS NULL) ASC, is_default DESC, updated_at DESC`,
+  )
+    .bind(user?.id ?? '')
+    .all<AIConfigRow>();
+
+  const configs: AIConfig[] = [];
+  if (configId) {
+    const hit = results.find((row) => row.id === configId);
+    if (hit) configs.push(await rowToConfig(env, hit));
+  }
+  for (const row of results) {
+    if (!configs.some((cfg) => cfg.id === row.id)) configs.push(await rowToConfig(env, row));
+  }
+  const fromEnv = envConfig(env);
+  if (fromEnv) configs.push(fromEnv);
+  if (!configs.length) throw new HttpError(400, '尚未配置 AI 服务。请在「设置 → AI 助手」中添加渠道，或设置 AI_API_KEY 环境变量');
+  return configs;
+}
+
+/** 地区限制类错误：可以换一个渠道再试 */
+function isRegionBlockedError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /location is not supported|not supported for the API use|不支持当前请求所在地区/i.test(message);
+}
+
+/**
+ * 依次尝试可用渠道。
+ * 目前只在 Google Gemini 地区受限时切换，避免把普通失败（如正文过长）误当成渠道故障重试。
+ */
+export async function withAIFallback<T>(
+  env: Env,
+  user: AuthUser | null,
+  configId: string | null | undefined,
+  run: (cfg: AIConfig) => Promise<T>,
+): Promise<{ result: T; cfg: AIConfig }> {
+  const configs = await resolveAIConfigCandidates(env, user, configId);
+  let lastError: unknown = null;
+  for (let index = 0; index < configs.length; index++) {
+    const cfg = configs[index];
+    try {
+      return { result: await run(cfg), cfg };
+    } catch (error) {
+      lastError = error;
+      if (!isRegionBlockedError(error)) throw error;
+      if (index < configs.length - 1) console.warn(`AI 渠道 ${cfg.name} 地区受限，尝试下一个渠道`);
+    }
+  }
+  throw lastError ?? new HttpError(502, 'AI 请求失败');
+}
+
 function trimSlash(s: string): string {
   return s.replace(/\/+$/, '');
 }
@@ -181,7 +235,10 @@ async function parse(res: Response, cfg: AIConfig): Promise<Record<string, unkno
   }
   if (!res.ok) {
     const err = data.error as { message?: string } | string | undefined;
-    const msg = typeof err === 'string' ? err : err?.message || text.slice(0, 300);
+    let msg = typeof err === 'string' ? err : err?.message || text.slice(0, 300);
+    if (cfg.provider === 'gemini' && /location is not supported/i.test(msg)) {
+      msg = 'Google Gemini 不支持当前请求所在地区（Cloudflare Worker 出口 IP 所在国家/地区被限制）。请改用 OpenAI、DeepSeek 或 Claude，或把该渠道的 Base URL 指向支持地区的中转代理。';
+    }
     throw new HttpError(502, `AI 请求失败（${cfg.name} · ${res.status}）：${msg}`);
   }
   return data;

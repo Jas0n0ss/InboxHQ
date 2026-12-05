@@ -221,6 +221,11 @@ export function AISettings() {
                 ))}
               </select>
             </Field>
+            {form.provider === 'gemini' && (
+              <div className="mb-3 rounded-[10px] bg-[var(--surface-2)] px-3 py-2.5 text-[12px] text-[var(--fg-2)]">
+                Google Gemini 会按请求出口地区限制使用。Cloudflare Worker 所在地区不被支持时会返回「User location is not supported」；请改用 OpenAI / DeepSeek / Claude，或把 Base URL 指向支持地区的中转代理。若还配置了其他渠道，调用时会自动切换。
+              </div>
+            )}
             <div className="grid gap-x-3 sm:grid-cols-2">
               <Field label="名称">
                 <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
