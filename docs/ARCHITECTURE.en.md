@@ -98,7 +98,7 @@ sequenceDiagram
     participant AI as AI provider
 
     ER->>W: ForwardableEmailMessage
-    W->>D1: Find the mailbox for the recipient (alias → target, catch-all, fall back to admin)
+    W->>D1: Find the mailbox for the recipient (alias → target, catch-all; otherwise reject with 5.1.1)
     W->>R2: Store raw message emails/{year}/{month}/{id}.eml
     W->>W: postal-mime parses body, attachments, headers
     W->>R2: Store attachments attachments/{id}/{filename}

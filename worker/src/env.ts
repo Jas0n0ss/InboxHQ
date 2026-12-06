@@ -23,7 +23,6 @@ export interface Env {
   AI_MODEL?: string;
   AI_AUTO_CLASSIFY?: string;
 
-  UNKNOWN_RECIPIENT_POLICY?: string;
   /** IMAP / SMTP 网关的主机名（例如 imap.msfts.org），为空表示未部署 */
   MAIL_CLIENT_HOST?: string;
 }

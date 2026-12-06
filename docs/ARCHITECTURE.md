@@ -98,7 +98,7 @@ sequenceDiagram
     participant AI as AI 服务商
 
     ER->>W: ForwardableEmailMessage
-    W->>D1: 按收件地址找邮箱（别名 → 目标邮箱，catch-all，兜底管理员）
+    W->>D1: 按收件地址找邮箱（别名 → 目标邮箱，catch-all；未匹配则 5.1.1 拒信）
     W->>R2: 存原文 emails/{年}/{月}/{id}.eml
     W->>W: postal-mime 解析正文、附件、邮件头
     W->>R2: 存附件 attachments/{id}/{文件名}

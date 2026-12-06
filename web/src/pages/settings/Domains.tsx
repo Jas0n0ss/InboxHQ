@@ -147,7 +147,7 @@ export function Domains() {
             <div className="mt-3">
               <Field label="Catch-all 投递邮箱" hint="发往该域名下不存在地址的邮件将投递到这里">
                 <select className="input" value={editing.catch_all_mailbox_id || ''} onChange={(e) => setEditing({ ...editing, catch_all_mailbox_id: e.target.value || null })}>
-                  <option value="">不设置（按 UNKNOWN_RECIPIENT_POLICY 处理）</option>
+                  <option value="">不设置（未知地址直接拒信）</option>
                   {boxes.data?.mailboxes
                     .filter((m) => !m.alias_of)
                     .map((m) => (

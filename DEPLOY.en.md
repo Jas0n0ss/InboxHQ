@@ -198,7 +198,7 @@ What happens to incoming mail:
 2. `postal-mime` parses the body and attachments; attachments are stored in R2: `attachments/{message_id}/{filename}`
 3. The message is threaded by `Message-ID` / `In-Reply-To` / `References` (falling back to subject within a 30-day window), written to D1, and unread counts are updated
 
-Recipient matching order: mailbox → alias (delivered to the target mailbox) → the domain's catch-all mailbox → `UNKNOWN_RECIPIENT_POLICY` (`admin` delivers to the admin, `reject` bounces).
+Recipient matching order: mailbox → alias (delivered to the target mailbox) → the domain's catch-all mailbox → rejection. If no mailbox matches and no catch-all is configured, the Worker calls `setReject()` with a permanent 5xx (`5.1.1 Recipient address rejected: User unknown`) and the sender receives a bounce; mail is never rerouted to the admin.
 
 ### 2.7 Automatic deployment (GitHub Actions)
 
@@ -239,7 +239,6 @@ Without the token, the workflow only type-checks and builds, and skips the deplo
 | `AI_API_KEY` | secret | — | Default AI key; without it, only channels from Settings → AI assistant (设置 → AI 助手) are used |
 | `AI_MODEL` | var | empty | Model name; leave empty to pick the newest available model automatically and switch when it is retired |
 | `AI_AUTO_CLASSIFY` | var | `false` | Summarize, classify, prioritize and spam-check mail on arrival |
-| `UNKNOWN_RECIPIENT_POLICY` | var | `admin` | What to do with unmatched addresses: `admin` or `reject` |
 
 `var` values go in `[vars]` in `wrangler.toml`; `secret` values are set with `wrangler secret put`. For local development, put everything in `.dev.vars`.
 
@@ -792,7 +791,7 @@ Every sign-in is logged with its result and reason (never the password), for exa
 
 ## FAQ
 
-**No mail arrives**: check that Email Routing is enabled and the catch-all or address rules point to the `inboxhq` Worker, and look for `email` events in the Worker's Observability logs. When a recipient address has no mailbox, mail goes to the admin or bounces, depending on `UNKNOWN_RECIPIENT_POLICY`.
+**No mail arrives**: check that Email Routing is enabled and the catch-all or address rules point to the `inboxhq` Worker, and look for `email` events in the Worker's Observability logs. When a recipient address has no mailbox, the message is rejected with a bounce; to accept it, create the mailbox under Settings → Mailboxes & aliases or explicitly configure a domain catch-all.
 
 **Sending fails with `RESEND_API_KEY 未配置` (not configured)**: run `npx wrangler secret put RESEND_API_KEY`. For `domain is not verified`, check the domain's status in Resend.
 

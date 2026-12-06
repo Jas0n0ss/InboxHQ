@@ -202,7 +202,7 @@ routes = [
 2. `postal-mime` 解析正文和附件，附件存入 R2：`attachments/{message_id}/{filename}`
 3. 按 `Message-ID` / `In-Reply-To` / `References` 聚合线程（找不到时退回到"主题 + 30 天窗口"），写入 D1 并更新未读数
 
-收件地址匹配顺序：邮箱 → 别名（投递到目标邮箱）→ 域名的 Catch-all 邮箱 → `UNKNOWN_RECIPIENT_POLICY`（`admin` 投递给管理员，`reject` 直接退信）。
+收件地址匹配顺序：邮箱 → 别名（投递到目标邮箱）→ 域名的 Catch-all 邮箱 → 拒信。没有匹配到邮箱且未配置 Catch-all 时，Worker 调用 `setReject()` 返回永久 5xx（`5.1.1 Recipient address rejected: User unknown`），发件方会收到退信；不会转投管理员。
 
 ---
 
@@ -245,7 +245,6 @@ routes = [
 | `AI_API_KEY` | secret | — | 默认 AI Key；不设置时只使用「设置 → AI 助手」中的渠道 |
 | `AI_MODEL` | var | 空 | 模型名；留空则自动获取并使用最新可用模型，模型下线时自动切换 |
 | `AI_AUTO_CLASSIFY` | var | `false` | 收信时自动生成摘要、分类、重要度和垃圾判断 |
-| `UNKNOWN_RECIPIENT_POLICY` | var | `admin` | 未匹配地址的处理方式：`admin` 或 `reject` |
 
 `var` 写在 `wrangler.toml` 的 `[vars]`，`secret` 用 `wrangler secret put` 设置；本地开发统一写在 `.dev.vars`。
 
@@ -832,7 +831,7 @@ Google Workspace、Keycloak、Okta 的流程相同，只是 Discovery URL 与回
 
 ## 常见问题
 
-**收不到邮件**：确认 Email Routing 已启用、Catch-all 或地址规则指向 `inboxhq` Worker；在 Worker 的 Observability 日志里查看 `email` 事件。收件地址没有对应邮箱时，按 `UNKNOWN_RECIPIENT_POLICY` 投递给管理员或退信。
+**收不到邮件**：确认 Email Routing 已启用、Catch-all 或地址规则指向 `inboxhq` Worker；在 Worker 的 Observability 日志里查看 `email` 事件。收件地址没有对应邮箱时会直接退信；如果这是预期的地址，请先在「设置 → 邮箱与别名」创建邮箱，或显式配置域名 Catch-all。
 
 **发信报 `RESEND_API_KEY 未配置`**：执行 `npx wrangler secret put RESEND_API_KEY`。报 `domain is not verified` 时，回到 Resend 检查域名状态。
 

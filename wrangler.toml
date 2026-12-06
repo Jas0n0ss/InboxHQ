@@ -39,8 +39,6 @@ AI_BASE_URL = "https://api.openai.com/v1"
 AI_MODEL = ""                 # 留空 = 自动使用最新可用模型
 AI_AUTO_CLASSIFY = "false"
 JWT_EXPIRES_HOURS = "168"
-# 未匹配到邮箱的来信：reject（退信）/ admin（投递给管理员邮箱）
-UNKNOWN_RECIPIENT_POLICY = "admin"
 # IMAP / SMTP 网关主机名（见 gateway/），留空表示未部署，客户端自动配置不会生效
 MAIL_CLIENT_HOST = "imap.msfts.org"
 

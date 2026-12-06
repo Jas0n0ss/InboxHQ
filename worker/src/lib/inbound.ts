@@ -39,7 +39,11 @@ function flatten(list: PMAddress[] | PMAddress | undefined): Address[] {
   return out;
 }
 
-async function resolveMailbox(env: Env, recipient: string): Promise<MailboxRow | null> {
+/** 未知收件人的 SMTP 拒绝原因：永久 5xx，发件方会生成退信（DSN） */
+export const UNKNOWN_RECIPIENT_REJECT = '5.1.1 Recipient address rejected: User unknown';
+
+/** 解析收件邮箱：精确邮箱 → 别名目标 → 显式配置的 Catch-all；都没有则返回 null */
+export async function resolveMailbox(env: Env, recipient: string): Promise<MailboxRow | null> {
   let mb = await env.DB.prepare('SELECT * FROM mailboxes WHERE address = ?').bind(recipient).first<MailboxRow>();
   if (mb?.alias_of) mb = await env.DB.prepare('SELECT * FROM mailboxes WHERE id = ?').bind(mb.alias_of).first<MailboxRow>();
   if (mb) return mb;
@@ -50,19 +54,38 @@ async function resolveMailbox(env: Env, recipient: string): Promise<MailboxRow |
   if (domain?.catch_all_mailbox_id) {
     return env.DB.prepare('SELECT * FROM mailboxes WHERE id = ?').bind(domain.catch_all_mailbox_id).first<MailboxRow>();
   }
-  if ((env.UNKNOWN_RECIPIENT_POLICY || 'admin') === 'admin' && env.ADMIN_EMAIL) {
-    return env.DB.prepare('SELECT * FROM mailboxes WHERE address = ?').bind(env.ADMIN_EMAIL.toLowerCase()).first<MailboxRow>();
-  }
   return null;
 }
 
+function rejectUnknownRecipient(message: ForwardableEmailMessage, recipient: string): void {
+  console.warn(`inbound rejected unknown recipient: ${recipient}`);
+  message.setReject(`${UNKNOWN_RECIPIENT_REJECT} (${recipient})`);
+}
+
 export async function handleEmail(message: ForwardableEmailMessage, env: Env, ctx: ExecutionContext): Promise<void> {
-  // 先把原文读进内存（流只能读一次），后面任何一步出错都还能把原文存下来，不丢信
-  const raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
+  let raw: Uint8Array | null = null;
   try {
-    await processEmail(message, env, ctx, raw);
+    await ensureBootstrap(env);
+    const recipient = message.to.toLowerCase();
+    const mailbox = await resolveMailbox(env, recipient);
+    if (!mailbox) {
+      rejectUnknownRecipient(message, recipient);
+      return;
+    }
+
+    // 确认收件人存在后再读原文：未知地址不会占用 R2/内存，SMTP 直接退信
+    raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
+    await processEmail(message, env, ctx, raw, mailbox);
   } catch (e) {
     const err = (e as Error)?.stack || String(e);
+    if (!raw) {
+      try {
+        raw = new Uint8Array(await new Response(message.raw).arrayBuffer());
+      } catch {
+        console.error('inbound failed before body could be saved', err);
+        return;
+      }
+    }
     const key = `failed/${new Date().toISOString().slice(0, 10)}/${uid('msg')}.eml`;
     console.error(`inbound failed, raw saved to ${key}`, err);
     await env.BUCKET.put(key, raw, {
@@ -90,12 +113,21 @@ export async function retryFailedEmail(env: Env, key: string): Promise<void> {
   await env.BUCKET.delete(key);
 }
 
-async function processEmail(message: ForwardableEmailMessage, env: Env, ctx: ExecutionContext, raw: Uint8Array): Promise<void> {
-  await ensureBootstrap(env);
+async function processEmail(
+  message: ForwardableEmailMessage,
+  env: Env,
+  ctx: ExecutionContext,
+  raw: Uint8Array,
+  resolved?: MailboxRow,
+): Promise<void> {
   const recipient = message.to.toLowerCase();
-  const mailbox = await resolveMailbox(env, recipient);
+  let mailbox: MailboxRow | null | undefined = resolved;
   if (!mailbox) {
-    message.setReject(`Unknown recipient: ${recipient}`);
+    await ensureBootstrap(env);
+    mailbox = await resolveMailbox(env, recipient);
+  }
+  if (!mailbox) {
+    rejectUnknownRecipient(message, recipient);
     return;
   }
 
