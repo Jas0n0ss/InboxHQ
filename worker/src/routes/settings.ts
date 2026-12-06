@@ -882,13 +882,41 @@ settings.get('/api-keys', async (c) => {
 settings.post('/api-keys', async (c) => {
   const user = currentUser(c);
   if (user.via === 'api_key') throw new HttpError(403, '不能使用 API Key 创建新的 API Key');
-  const { name, expiresInDays, scope } = await c.req.json<{ name: string; expiresInDays?: number; scope?: 'full' | 'mail' }>();
+  const { name, expiresInDays, scope, userId } = await c.req.json<{
+    name: string;
+    expiresInDays?: number;
+    scope?: 'full' | 'mail';
+    /** 管理员可以为其他用户创建客户端密码；普通用户只能创建自己的 */
+    userId?: string;
+  }>();
+  const targetId = (userId || user.id).trim();
+  let targetEmail = user.email;
+  if (targetId !== user.id) {
+    if (user.role !== 'admin') throw new HttpError(403, '只有管理员可以为其他用户创建客户端密码');
+    const target = await c.env.DB.prepare('SELECT id, email, is_active FROM users WHERE id = ?')
+      .bind(targetId)
+      .first<{ id: string; email: string; is_active: number }>();
+    if (!target) throw new HttpError(404, '用户不存在');
+    if (!target.is_active) throw new HttpError(400, '该用户已停用，不能创建客户端密码');
+    targetEmail = target.email;
+  }
+  // 为其他用户创建时只允许 client password 范围，避免管理员顺手签发 full API Key
+  const targetScope = targetId === user.id && scope === 'full' ? 'full' : 'mail';
   const key = generateApiKey();
   const id = uid('key');
   await c.env.DB.prepare('INSERT INTO api_keys (id, user_id, name, key_prefix, key_hash, expires_at, created_at, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, user.id, (name || 'API Key').trim(), `${key.slice(0, 10)}…`, await sha256Hex(key), expiresInDays ? now() + expiresInDays * 86400_000 : null, now(), scope === 'mail' ? 'mail' : 'full')
+    .bind(
+      id,
+      targetId,
+      (name || 'API Key').trim(),
+      `${key.slice(0, 10)}…`,
+      await sha256Hex(key),
+      expiresInDays ? now() + expiresInDays * 86400_000 : null,
+      now(),
+      targetScope,
+    )
     .run();
-  return c.json({ ok: true, id, key, message: '请立即复制保存，此 Key 只显示一次' });
+  return c.json({ ok: true, id, key, userId: targetId, email: targetEmail, message: '请立即复制保存，此 Key 只显示一次' });
 });
 
 settings.delete('/api-keys/:id', async (c) => {

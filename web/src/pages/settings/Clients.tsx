@@ -1,8 +1,9 @@
-import { ChevronRight, Copy, Download, Info, Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { Modal, Segmented, Spinner, useAsync, useToast } from '../../components/ui';
+import { Check, ChevronDown, ChevronRight, Copy, Download, Info, Plus, Search } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Menu, Modal, Segmented, Spinner, useAsync, useToast } from '../../components/ui';
 import { api, downloadFile } from '../../lib/api';
 import { formatTime } from '../../lib/format';
+import { useApp } from '../../lib/store';
 import { Group, Row } from './shared';
 
 interface ClientConfig {
@@ -14,10 +15,108 @@ interface ClientConfig {
   health: { ok: boolean; fails: number; checkedAt: number; since: number; error: string | null } | null;
 }
 
+interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: 'admin' | 'member';
+  is_active: number;
+}
+
+function UserPicker({ users, value, onChange }: { users: AdminUser[]; value: string; onChange: (id: string) => void }) {
+  const [query, setQuery] = useState('');
+  const selected = users.find((u) => u.id === value);
+  const filtered = users.filter((u) => {
+    const q = query.trim().toLowerCase();
+    return !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+  });
+  return (
+    <Menu
+      width={340}
+      trigger={() => (
+        <button type="button" className="input !h-auto min-h-9 w-full text-left" aria-label="选择用户">
+          {selected ? (
+            <span className="flex min-w-0 items-center gap-2 py-0.5">
+              <span className="flex size-6 flex-none items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+                {(selected.name || selected.email).slice(0, 1).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium">{selected.name || selected.email}</span>
+                <span className="block truncate text-[11px] text-fg-3">{selected.email}</span>
+              </span>
+              <ChevronDown size={14} className="flex-none text-fg-3" />
+            </span>
+          ) : (
+            <span className="flex items-center justify-between py-0.5 text-fg-3">
+              选择用户 <ChevronDown size={14} />
+            </span>
+          )}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div>
+          <div className="relative p-1.5">
+            <Search size={13} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-3" />
+            <input
+              autoFocus
+              className="input !h-8 !pl-8 !text-[12.5px]"
+              placeholder="搜索姓名或邮箱"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <div className="scroll max-h-[280px] overflow-y-auto">
+            {filtered.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors ${
+                  u.id === value ? 'bg-accent-soft' : 'hover:bg-hover'
+                }`}
+                onClick={() => {
+                  onChange(u.id);
+                  setQuery('');
+                  close();
+                }}
+              >
+                <span className="flex size-7 flex-none items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+                  {(u.name || u.email).slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium">{u.name || u.email}</span>
+                  <span className="block truncate text-[11px] text-fg-3">{u.email}</span>
+                </span>
+                {!u.is_active && <span className="badge text-danger">已停用</span>}
+                <span className="badge">{u.role === 'admin' ? '管理员' : '成员'}</span>
+                {u.id === value && <Check size={14} className="flex-none text-accent" />}
+              </button>
+            ))}
+            {!filtered.length && <div className="px-3 py-6 text-center text-[12.5px] text-fg-3">没有匹配的用户</div>}
+          </div>
+        </div>
+      )}
+    </Menu>
+  );
+}
+
 export function MailClients() {
   const toast = useToast();
+  const { user } = useApp();
   const { data } = useAsync(() => api.get<ClientConfig>('/sync/client-config'), []);
+  const { data: userData, error: usersError } = useAsync<{ users: AdminUser[] } | null>(
+    () => (user?.role === 'admin' ? api.get<{ users: AdminUser[] }>('/settings/users') : Promise.resolve(null)),
+    [user?.role],
+  );
   const [created, setCreated] = useState<string | null>(null);
+  const [createdFor, setCreatedFor] = useState('');
+  const [targetId, setTargetId] = useState(user?.id || '');
+  useEffect(() => {
+    if (user && !targetId) setTargetId(user.id);
+  }, [user, targetId]);
+  const users = userData?.users || [];
+  const target = users.find((u) => u.id === targetId);
+  const targetEmail = target?.email || data?.username || user?.email || '';
 
   if (!data) {
     return (
@@ -39,8 +138,13 @@ export function MailClients() {
     const device = prompt('这个密码给哪台设备用？（用于区分，可随时吊销）', 'iPhone 邮件');
     if (!device) return;
     try {
-      const r = await api.post<{ key: string }>('/settings/api-keys', { name: `邮件客户端：${device}`, scope: 'mail' });
+      const r = await api.post<{ key: string; email?: string }>('/settings/api-keys', {
+        name: `邮件客户端：${device}`,
+        scope: 'mail',
+        userId: target?.id || user?.id,
+      });
       setCreated(r.key);
+      setCreatedFor(r.email || targetEmail);
     } catch (e) {
       toast((e as Error).message, 'error');
     }
@@ -66,15 +170,30 @@ export function MailClients() {
       )}
       <Group
         title="客户端密码"
-        desc="在 Outlook、iPhone 邮件、Gmail App 等客户端里登录时，用户名填邮箱地址，密码填这里生成的客户端密码（不是网页登录密码）。每台设备单独生成一个，丢失设备时在「API Key」里吊销即可。"
+        desc={
+          user?.role === 'admin'
+            ? '为任意用户生成客户端密码。客户端登录时用户名填该用户的邮箱，密码填这里生成的密码（不是网页登录密码）；每台设备单独一个，丢失设备时在「API Key」里吊销。'
+            : '在 Outlook、iPhone 邮件、Gmail App 等客户端里登录时，用户名填邮箱地址，密码填这里生成的客户端密码（不是网页登录密码）。每台设备单独生成一个，丢失设备时在「API Key」里吊销即可。'
+        }
         action={
           <button className="btn btn-primary !h-7" onClick={createPassword}>
             <Plus size={14} /> 生成客户端密码
           </button>
         }
       >
-        <Row first label="用户名" hint="所有客户端都填完整邮箱地址">
-          <Val v={data.username} />
+        {user?.role === 'admin' && (
+          <Row first label="为谁生成" hint="从全部用户中选择；生成后密码只显示一次，请交给对应用户">
+            {userData ? (
+              <UserPicker users={users} value={target?.id || targetId} onChange={setTargetId} />
+            ) : usersError ? (
+              <span className="text-[12px] text-danger">用户列表加载失败：{usersError}</span>
+            ) : (
+              <span className="text-[12px] text-fg-3">正在加载用户…</span>
+            )}
+          </Row>
+        )}
+        <Row first={user?.role !== 'admin'} label="用户名" hint="所有客户端都填完整邮箱地址">
+          <Val v={targetEmail} />
         </Row>
         <Row label="密码" hint="点击右上角生成，只显示一次" />
       </Group>
@@ -88,7 +207,7 @@ export function MailClients() {
         </Row>
       </Group>
 
-      <ClientGuide host={host} username={data.username} ports={data.ports} enabled={data.enabled} />
+      <ClientGuide host={host} username={targetEmail} ports={data.ports} enabled={data.enabled} />
 
       <Group title="说明">
         <div className="space-y-1.5 p-4 text-[13px] text-fg-2">
@@ -108,7 +227,9 @@ export function MailClients() {
           </button>
         }
       >
-        <p className="mb-3 text-[13px] text-fg-2">请立即在客户端中填入，关闭后无法再次查看。</p>
+        <p className="mb-3 text-[13px] text-fg-2">
+          请立即在客户端中填入，关闭后无法再次查看{createdFor ? `。账号：${createdFor}` : ''}。
+        </p>
         <button className="code-view w-full break-all rounded-xl p-3 text-left font-mono text-[13px]" onClick={() => created && copy(created)}>
           {created}
         </button>

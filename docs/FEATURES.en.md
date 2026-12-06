@@ -111,6 +111,7 @@ Entry point: Settings → Mail clients (邮件客户端). Deploy the `gateway/` 
 
 - Add the account in Outlook, iPhone Mail, the Gmail app or Thunderbird and keep it in sync with the web app.
 - The user name is the email address. The password is a client password generated on the settings page, one per device, each revocable on its own.
+- Admins can search a dropdown and pick any user to generate a client password for; regular users can only generate their own.
 - iPhone, iPad and Mac can download a configuration profile to add the account in one step. Thunderbird and Outlook find the servers after you enter the address.
 - The settings page has manual steps for iPhone, Mac Mail, Outlook desktop and mobile, the Gmail app and Thunderbird, with the server and user name already filled in.
 - New mail is pushed within about 5 seconds. Read, starred, move and delete sync both ways. Mail sent from a client appears in Sent.

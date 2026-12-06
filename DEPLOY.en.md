@@ -705,7 +705,7 @@ curl -s -o /dev/null -D - -H "X-API-Key: cm_test" https://mail.msfts.org/api/aut
 
 #### Step 8: Add the account
 
-Under Settings → Mail clients (设置 → 邮件客户端), click "Generate client password" (生成客户端密码), one per device. The password starts with `cm_` and is shown only once, so copy it before closing the dialog.
+Under Settings → Mail clients (设置 → 邮件客户端), click "Generate client password" (生成客户端密码), one per device. Admins can first pick any user from the "Generate for" (为谁生成) dropdown; regular users can only generate their own. The password starts with `cm_` and is shown only once, so copy it before closing the dialog.
 
 Add the account on your phone or in Outlook: the user name is the full email address and the password is the client password, for both incoming (IMAP) and outgoing (SMTP). **The web sign-in password does not work**; the gateway rejects it outright. The settings page has step-by-step instructions for each client.
 
