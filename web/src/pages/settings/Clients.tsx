@@ -1,6 +1,6 @@
 import { Check, ChevronDown, ChevronRight, Copy, Download, Info, Plus, Search } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Menu, Modal, Segmented, Spinner, useAsync, useToast } from '../../components/ui';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Segmented, Spinner, useAsync, useToast } from '../../components/ui';
 import { api, downloadFile } from '../../lib/api';
 import { formatTime } from '../../lib/format';
 import { useApp } from '../../lib/store';
@@ -25,38 +25,64 @@ interface AdminUser {
 
 function UserPicker({ users, value, onChange }: { users: AdminUser[]; value: string; onChange: (id: string) => void }) {
   const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   const selected = users.find((u) => u.id === value);
   const filtered = users.filter((u) => {
     const q = query.trim().toLowerCase();
     return !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
   });
+
+  useEffect(() => {
+    if (!open) {
+      setQuery('');
+      return;
+    }
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   return (
-    <Menu
-      width={340}
-      trigger={() => (
-        <button type="button" className="input !h-auto min-h-9 w-full text-left" aria-label="选择用户">
-          {selected ? (
-            <span className="flex min-w-0 items-center gap-2 py-0.5">
-              <span className="flex size-6 flex-none items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
-                {(selected.name || selected.email).slice(0, 1).toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-medium">{selected.name || selected.email}</span>
-                <span className="block truncate text-[11px] text-fg-3">{selected.email}</span>
-              </span>
-              <ChevronDown size={14} className="flex-none text-fg-3" />
+    <div ref={ref} className="w-full">
+      <button
+        type="button"
+        className="input !h-auto min-h-9 w-full text-left"
+        aria-label="选择用户"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {selected ? (
+          <span className="flex min-w-0 items-center gap-2 py-0.5">
+            <span className="flex size-6 flex-none items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+              {(selected.name || selected.email).slice(0, 1).toUpperCase()}
             </span>
-          ) : (
-            <span className="flex items-center justify-between py-0.5 text-fg-3">
-              选择用户 <ChevronDown size={14} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium">{selected.name || selected.email}</span>
+              <span className="block truncate text-[11px] text-fg-3">{selected.email}</span>
             </span>
-          )}
-        </button>
-      )}
-    >
-      {(close) => (
-        <div>
-          <div className="relative p-1.5">
+            <ChevronDown size={14} className={`flex-none text-fg-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </span>
+        ) : (
+          <span className="flex items-center justify-between py-0.5 text-fg-3">
+            选择用户 <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+          </span>
+        )}
+      </button>
+
+      {/* 内联展开在输入框下方，避免浮层遮住下面的用户名/服务器设置 */}
+      {open && (
+        <div className="mt-2 w-full overflow-hidden rounded-xl border border-line bg-[var(--surface-solid)] shadow-lg">
+          <div className="relative border-b border-line p-1.5">
             <Search size={13} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-3" />
             <input
               autoFocus
@@ -66,7 +92,7 @@ function UserPicker({ users, value, onChange }: { users: AdminUser[]; value: str
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <div className="scroll max-h-[280px] overflow-y-auto">
+          <div className="scroll max-h-[280px] overflow-y-auto p-1">
             {filtered.map((u) => (
               <button
                 key={u.id}
@@ -77,7 +103,7 @@ function UserPicker({ users, value, onChange }: { users: AdminUser[]; value: str
                 onClick={() => {
                   onChange(u.id);
                   setQuery('');
-                  close();
+                  setOpen(false);
                 }}
               >
                 <span className="flex size-7 flex-none items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
@@ -96,7 +122,7 @@ function UserPicker({ users, value, onChange }: { users: AdminUser[]; value: str
           </div>
         </div>
       )}
-    </Menu>
+    </div>
   );
 }
 

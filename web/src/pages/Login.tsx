@@ -146,10 +146,19 @@ export default function Login() {
   }
 
   return (
-    <div className="relative flex h-full items-center justify-center overflow-hidden p-6">
-      {/* 柔和的背景光晕，给毛玻璃提供层次 */}
-      <div className="pointer-events-none absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#5ac8fa]/25 blur-3xl dark:bg-[#0a84ff]/20" />
-      <div className="pointer-events-none absolute -bottom-40 -right-20 h-[460px] w-[460px] rounded-full bg-[#af52de]/15 blur-3xl dark:bg-[#5e5ce6]/15" />
+    <div className="relative flex h-full items-center justify-center overflow-hidden bg-[#050810] p-6">
+      {/* 深色安全邮箱背景：8K 母版在 docs/images/login-bg-8k.jpg，这里用 1x/2x 版本 */}
+      <img
+        src="/login-bg.jpg"
+        srcSet="/login-bg.jpg 1x, /login-bg@2x.jpg 2x"
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        decoding="async"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-[#03060c]/20" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#03060c]/5 via-transparent to-[#03060c]/30" />
 
       <form onSubmit={submit} className="elevated anim-pop relative w-full max-w-[360px] rounded-[22px] px-8 pb-8 pt-9">
         <img src="/favicon.svg" alt="" className="mx-auto mb-4 h-14 w-14 rounded-[14px] shadow-lg" />
