@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>InboxHQ Admin Console — Login Mockup</title>
+<style>
+  :root {
+    --bg: #090a0d;
+    --card: rgba(17, 19, 25, 0.82);
+    --line: rgba(255, 255, 255, 0.10);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --text: #f1f4f8;
+    --muted: #7a8494;
+    --muted-2: #7b8594;
+    --field: #0e1015;
+    --accent: #f3f5f8;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+    overflow: hidden;
+  }
+  .stage {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 64% 50% at 50% -8%, rgba(116, 146, 180, 0.22), transparent 68%),
+      radial-gradient(ellipse 70% 55% at 50% 50%, rgba(38, 46, 60, 0.30), transparent 72%),
+      linear-gradient(180deg, #0b0d12 0%, #090a0d 48%, #07080b 100%);
+  }
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 42%, rgba(0, 0, 0, 0.58) 100%);
+    pointer-events: none;
+  }
+  .grid {
+    position: absolute;
+    inset: -12%;
+    background-image:
+      linear-gradient(to right, rgba(157, 178, 204, 0.075) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(157, 178, 204, 0.075) 1px, transparent 1px),
+      linear-gradient(to right, rgba(157, 178, 204, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(157, 178, 204, 0.045) 1px, transparent 1px);
+    background-size: 280px 280px, 280px 280px, 56px 56px, 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 46%, #000 0%, rgba(0,0,0,0.7) 52%, transparent 84%);
+    mask-image: radial-gradient(ellipse 68% 64% at 50% 46%, #000 0%, rgba(0,0,0,0.7) 52%, transparent 84%);
+    opacity: 0.9;
+    pointer-events: none;
+  }
+  .horizon {
+    position: absolute;
+    left: 50%;
+    top: 72%;
+    width: min(1080px, 74vw);
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(170, 194, 222, 0.14), transparent);
+    pointer-events: none;
+  }
+  .horizon::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -1px;
+    width: 32%;
+    height: 3px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgba(143, 177, 214, 0.13), transparent 70%);
+    filter: blur(1px);
+  }
+  .shell {
+    position: relative;
+    isolation: isolate;
+    z-index: 2;
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 40px;
+  }
+  .shell::before {
+    content: "";
+    position: absolute;
+    width: 620px;
+    height: 480px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(127, 155, 190, 0.12), transparent 68%);
+    filter: blur(28px);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .card {
+    width: 420px;
+    padding: 42px 40px 34px;
+    border-radius: 26px;
+    background: linear-gradient(180deg, rgba(30, 34, 42, 0.78) 0%, rgba(15, 17, 22, 0.92) 100%);
+    border: 1px solid var(--line);
+    box-shadow:
+      0 40px 110px rgba(0, 0, 0, 0.62),
+      0 2px 0 rgba(255, 255, 255, 0.055) inset,
+      0 0 0 1px rgba(255, 255, 255, 0.02);
+    -webkit-backdrop-filter: blur(28px) saturate(118%);
+    backdrop-filter: blur(28px) saturate(118%);
+    position: relative;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.035) 38%, rgba(255, 255, 255, 0) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .icon {
+    width: 46px;
+    height: 46px;
+    display: block;
+    margin: 0 auto 22px;
+    color: #e8edf4;
+    filter: drop-shadow(0 0 12px rgba(180, 204, 232, 0.14));
+  }
+  .eyebrow {
+    text-align: center;
+    font-size: 10px;
+    line-height: 1;
+    letter-spacing: 0.2em;
+    font-weight: 600;
+    color: #6f7887;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 25px;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+    font-weight: 600;
+    color: var(--text);
+  }
+  form { margin: 30px 0 0; }
+  .field {
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 17px;
+    border-radius: 999px;
+    background: #10131a;
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .field + .field { margin-top: 12px; }
+  .field:focus-within {
+    border-color: rgba(154, 181, 213, 0.28);
+    box-shadow: 0 0 0 3px rgba(118, 148, 184, 0.07);
+  }
+  .field svg { width: 16px; height: 16px; flex: none; color: #6e7788; }
+  .field input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #e9edf3;
+    font: inherit;
+    font-size: 13.5px;
+    letter-spacing: 0.005em;
+  }
+  .field input::placeholder { color: #555f6e; opacity: 1; }
+  .field input:-webkit-autofill { -webkit-text-fill-color: #e9edf3; transition: background-color 9999s ease-in-out 0s; }
+  .submit {
+    width: 100%;
+    height: 48px;
+    margin-top: 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #090a0d;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: 0.005em;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  }
+  .submit:active { transform: translateY(0.5px); }
+  .forgot {
+    display: block;
+    width: max-content;
+    margin: 18px auto 0;
+    color: #7d8797;
+    font-size: 12px;
+    line-height: 1.4;
+    letter-spacing: 0.005em;
+    text-decoration: none;
+  }
+  .forgot:hover { color: #9da7b6; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="grid"></div>
+    <div class="horizon"></div>
+    <main class="shell">
+      <section class="card" aria-label="Admin console sign in">
+        <svg class="icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="6.25" y="11.25" width="35.5" height="25.5" rx="4.25" stroke="currentColor" stroke-width="1.35"/>
+          <path d="M8.4 14.1 24 25.1l15.6-11" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8.6 34.1 19 24.7M39.4 34.1 29 24.7" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" opacity=".52"/>
+        </svg>
+        <div class="eyebrow">Admin console</div>
+        <h1>Sign in to InboxHQ</h1>
+
+        <form>
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+              <path d="m4.25 7.1 7.75 5.4 7.75-5.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <input type="email" placeholder="Email address" autocomplete="username" />
+          </div>
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="5.25" y="10.25" width="13.5" height="9.5" rx="2.25" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M8.25 10V7.75a3.75 3.75 0 0 1 7.5 0V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="12" cy="14.55" r="1.05" fill="currentColor"/>
+            </svg>
+            <input type="password" placeholder="Password" autocomplete="current-password" />
+          </div>
+          <button class="submit" type="button">Sign in</button>
+          <a class="forgot" href="#">Forgot password?</a>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
