@@ -258,6 +258,7 @@ export default function Login() {
         {error && <div className="mt-4 text-center text-[12px] text-[#ff8d8d]" role="alert">{error}</div>}
         <button
           className="login-submit"
+          aria-busy={busy}
           disabled={busy || (!!challenge && (recovery ? code.trim().length < 9 : code.length !== 6))}
         >
           {busy ? <Spinner size={16} className="!text-[#090b0f]" /> : challenge ? '验证并登录' : mode === 'login' ? '安全登录' : '注册并登录'}
