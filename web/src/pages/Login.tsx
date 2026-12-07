@@ -155,7 +155,7 @@ export default function Login() {
         aria-hidden="true"
         fetchPriority="high"
         decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center md:w-[115%] md:max-w-none md:object-left"
       />
       <div className="pointer-events-none absolute inset-0 bg-[#03060c]/20" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#03060c]/5 via-transparent to-[#03060c]/30" />
