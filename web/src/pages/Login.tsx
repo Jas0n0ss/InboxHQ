@@ -2,10 +2,11 @@ import { AtSign, Building2, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
 import { useApp } from '../lib/store';
-import { Field, Modal, Spinner } from '../components/ui';
+import { Field, Modal, Spinner, useToast } from '../components/ui';
 
 export default function Login() {
-  const { login, appName } = useApp();
+  const { login } = useApp();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -146,39 +147,37 @@ export default function Login() {
   }
 
   return (
-    <div className="relative flex h-full items-center justify-center overflow-hidden bg-[#050810] p-6">
-      {/* 深色安全邮箱背景：8K 母版在 docs/images/login-bg-8k.jpg，这里用 1x/2x 版本 */}
-      <img
-        src="/login-bg.jpg"
-        srcSet="/login-bg.jpg 1x, /login-bg@2x.jpg 2x"
-        alt=""
-        aria-hidden="true"
-        fetchPriority="high"
-        decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center md:w-[115%] md:max-w-none md:object-left"
-      />
-      <div className="pointer-events-none absolute inset-0 bg-[#03060c]/20" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#03060c]/5 via-transparent to-[#03060c]/30" />
+    <div className="login-stage flex items-center justify-center overflow-y-auto p-6">
+      <div className="login-grid" aria-hidden="true" />
+      <div className="login-horizon" aria-hidden="true" />
 
-      <form onSubmit={submit} className="elevated anim-pop relative w-full max-w-[360px] rounded-[22px] px-8 pb-8 pt-9">
-        <img src="/favicon.svg" alt="" className="mx-auto mb-4 h-14 w-14 rounded-[14px] shadow-lg" />
-        <h1 className="t-title text-center">{appName}</h1>
-        <p className="t-footnote mb-7 mt-1.5 text-center text-fg-2">{challenge ? '输入验证器中的 6 位验证码' : mode === 'login' ? '登录你的邮件与文件工作台' : '创建一个新的邮箱账号'}</p>
+      <form onSubmit={submit} className="login-card anim-pop">
+        <div className="login-icon-tile" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 48 48" fill="none">
+            <rect x="6.25" y="11.25" width="35.5" height="25.5" rx="4.25" stroke="currentColor" strokeWidth="1.45" />
+            <path d="M8.4 14.1 24 25.1l15.6-11" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M8.6 34.1 19 24.7M39.4 34.1 29 24.7" stroke="currentColor" strokeWidth="1.05" strokeLinecap="round" opacity=".5" />
+          </svg>
+        </div>
+        <h1 className="login-title">{mode === 'register' ? '创建邮箱账号' : '邮件系统管理后台'}</h1>
+        <p className="login-subtitle">
+          {challenge ? '输入验证器中的 6 位验证码' : mode === 'login' ? '登录以管理邮件、域名与工作区' : '创建一个新的邮箱账号'}
+        </p>
 
         {mode === 'login' ? (
           challenge ? (
             <>
-              <div className="mb-4 flex items-center gap-2.5 rounded-xl bg-surface-2 px-3 py-2.5">
-                <ShieldCheck size={16} className="flex-none text-accent" />
+              <div className="mb-4 mt-6 flex items-center gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.035] px-3.5 py-3">
+                <ShieldCheck size={16} className="flex-none text-[#9aa5b4]" />
                 <div className="min-w-0">
-                  <div className="text-[13px] font-medium">两步验证</div>
-                  <div className="t-caption truncate text-fg-3">{email}</div>
+                  <div className="text-[12.5px] font-medium text-[#e3e8ef]">两步验证</div>
+                  <div className="truncate text-[11px] text-[#7d8797]">{email}</div>
                 </div>
               </div>
-              <label className="relative mb-2 block">
-                <ShieldCheck size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
+              <label className="login-field mb-3">
+                <ShieldCheck size={16} />
                 <input
-                  className={`input !h-10 !pl-9 ${recovery ? 'font-mono tracking-[0.12em] uppercase' : 'tracking-[0.3em]'}`}
+                  className={recovery ? 'font-mono tracking-[0.12em] uppercase' : 'tracking-[0.3em]'}
                   inputMode={recovery ? 'text' : 'numeric'}
                   autoComplete="one-time-code"
                   enterKeyHint="done"
@@ -192,37 +191,36 @@ export default function Login() {
                 />
               </label>
               <div className="mb-4 flex items-center justify-between">
-                <button type="button" className="t-footnote text-accent hover:underline" onClick={() => (setRecovery((v) => !v), setCode(''))}>
+                <button type="button" className="login-link" onClick={() => (setRecovery((v) => !v), setCode(''))}>
                   {recovery ? '使用验证器验证码' : '使用恢复码'}
                 </button>
-                <button type="button" className="t-footnote text-fg-2 hover:text-fg" onClick={backToPassword}>
+                <button type="button" className="login-link" onClick={backToPassword}>
                   返回
                 </button>
               </div>
             </>
           ) : (
-            <>
-              <label className="relative mb-3 block">
-                <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-                <input className="input !h-10 !pl-9" type="email" autoComplete="username" placeholder="邮箱地址" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <div className="mt-7">
+              <label className="login-field mb-3">
+                <Mail size={17} />
+                <input type="email" autoComplete="username" placeholder="邮箱" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
               </label>
-              <label className="relative mb-4 block">
-                <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-                <input className="input !h-10 !pl-9" type="password" autoComplete="current-password" placeholder="密码" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <label className="login-field">
+                <Lock size={17} />
+                <input type="password" autoComplete="current-password" placeholder="密码" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </label>
-            </>
+            </div>
           )
         ) : (
-          <>
-            <label className="relative mb-3 block">
-              <User size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-              <input className="input !h-10 !pl-9" autoComplete="name" placeholder="姓名（可选）" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+          <div className="mt-7">
+            <label className="login-field mb-3">
+              <User size={17} />
+              <input autoComplete="name" placeholder="姓名（可选）" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             </label>
-            <div className="mb-3 flex items-center gap-1.5">
-              <label className="relative block min-w-0 flex-1">
-                <AtSign size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
+            <div className="mb-3 flex items-center gap-2">
+              <label className="login-field min-w-0 flex-1">
+                <AtSign size={17} />
                 <input
-                  className="input !h-10 !pl-9"
                   autoComplete="username"
                   placeholder="邮箱名"
                   value={local}
@@ -233,63 +231,79 @@ export default function Login() {
                 />
               </label>
               {reg && reg.domains.length > 1 ? (
-                <select className="input !h-10 !w-auto shrink-0" value={domain} onChange={(e) => setDomain(e.target.value)} aria-label="域名">
-                  {reg.domains.map((d) => (
-                    <option key={d} value={d}>
-                      @{d}
-                    </option>
-                  ))}
-                </select>
+                <label className="login-field !w-auto shrink-0 px-3">
+                  <select className="!w-auto" value={domain} onChange={(e) => setDomain(e.target.value)} aria-label="域名">
+                    {reg.domains.map((d) => (
+                      <option key={d} value={d}>
+                        @{d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : (
-                <span className="shrink-0 text-[14px] text-fg-2">@{domain}</span>
+                <span className="shrink-0 text-[13px] text-[#7d8797]">@{domain}</span>
               )}
             </div>
-            <label className="relative mb-3 block">
-              <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-              <input className="input !h-10 !pl-9" type="password" autoComplete="new-password" placeholder="密码（至少 8 位）" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <label className="login-field mb-3">
+              <Lock size={17} />
+              <input type="password" autoComplete="new-password" placeholder="密码（至少 8 位）" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
             </label>
-            <label className="relative mb-4 block">
-              <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
-              <input className="input !h-10 !pl-9" type="password" autoComplete="new-password" placeholder="再次输入密码" minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+            <label className="login-field">
+              <Lock size={17} />
+              <input type="password" autoComplete="new-password" placeholder="再次输入密码" minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
             </label>
-          </>
+          </div>
         )}
 
-        {error && <div className="t-footnote mb-3 text-center text-danger" role="alert">{error}</div>}
+        {error && <div className="mt-4 text-center text-[12px] text-[#ff8d8d]" role="alert">{error}</div>}
         <button
-          className="btn btn-primary !h-10 w-full !text-[14px]"
+          className="login-submit"
           disabled={busy || (!!challenge && (recovery ? code.trim().length < 9 : code.length !== 6))}
         >
-          {busy ? <Spinner size={16} className="!text-white" /> : challenge ? '验证并登录' : mode === 'login' ? '登录' : '注册并登录'}
+          {busy ? <Spinner size={16} className="!text-[#090b0f]" /> : challenge ? '验证并登录' : mode === 'login' ? '安全登录' : '注册并登录'}
         </button>
+
+        {mode === 'login' && !challenge && (
+          <div className="mt-4 text-center">
+            <button type="button" className="login-link" onClick={() => toast('请联系管理员重置密码', 'info')}>
+              忘记密码
+            </button>
+          </div>
+        )}
+
         {!challenge && providers.length > 0 && (
-          <div className="mt-5 border-t border-line pt-4">
-            <p className="t-caption mb-2 text-center text-fg-3">或使用企业账号登录</p>
-            <div className="space-y-2">
+          <div className="login-divider">
+            <p className="mb-2 text-center text-[11px] text-[#626d7c]">或使用企业账号登录</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               {providers.map((p) =>
                 p.kind === 'oidc' ? (
-                  <a key={p.id} href={`/api/auth/oidc/${p.id}/start`} className="btn btn-secondary !h-9 w-full">
-                    <Building2 size={14} /> {p.name}
+                  <a key={p.id} href={`/api/auth/oidc/${p.id}/start`} className="login-link inline-flex items-center gap-1.5">
+                    <Building2 size={13} /> {p.name}
                   </a>
                 ) : (
-                  <button key={p.id} type="button" className="btn btn-secondary !h-9 w-full" onClick={() => setLdapProvider(p)}>
-                    <Building2 size={14} /> {p.name}
+                  <button key={p.id} type="button" className="login-link inline-flex items-center gap-1.5" onClick={() => setLdapProvider(p)}>
+                    <Building2 size={13} /> {p.name}
                   </button>
                 ),
               )}
             </div>
           </div>
         )}
-        {!challenge && (reg?.registration ? (
-          <p className="t-footnote mt-6 text-center text-fg-2">
-            {mode === 'login' ? '还没有账号？' : '已有账号？'}
-            <button type="button" className="ml-1 font-medium text-accent hover:underline" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}>
-              {mode === 'login' ? '注册' : '登录'}
-            </button>
+
+        {!challenge && (
+          <p className="mt-5 text-center text-[11px] leading-5 text-[#626d7c]">
+            {reg?.registration ? (
+              <>
+                {mode === 'login' ? '还没有账号？' : '已有账号？'}
+                <button type="button" className="login-link ml-1" onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}>
+                  {mode === 'login' ? '注册' : '登录'}
+                </button>
+              </>
+            ) : (
+              '账号由管理员统一创建，如需开通请联系管理员'
+            )}
           </p>
-        ) : (
-          <p className="t-caption mt-6 text-center text-fg-3">账号由管理员统一创建，如需开通请联系管理员</p>
-        ))}
+        )}
       </form>
 
       <Modal
