@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>邮件系统管理后台 — 登录视觉稿</title>
+<style>
+  :root {
+    --bg: #090b0f;
+    --card: rgba(20, 23, 30, 0.74);
+    --line: rgba(255, 255, 255, 0.095);
+    --text: #f2f5f8;
+    --muted: #7c8796;
+    --muted-2: #626d7c;
+    --field: #10131a;
+    --accent: #f4f6f9;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+    overflow: hidden;
+  }
+  .stage {
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 62% 46% at 50% -6%, rgba(126, 148, 174, 0.20), transparent 70%),
+      radial-gradient(ellipse 78% 62% at 50% 54%, rgba(39, 47, 61, 0.30), transparent 74%),
+      linear-gradient(180deg, #0b0e13 0%, #090b0f 52%, #07090c 100%);
+  }
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 74% 70% at 50% 48%, transparent 40%, rgba(0, 0, 0, 0.56) 100%);
+    pointer-events: none;
+  }
+  .grid {
+    position: absolute;
+    inset: -12%;
+    background-image:
+      linear-gradient(to right, rgba(157, 178, 204, 0.072) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(157, 178, 204, 0.072) 1px, transparent 1px),
+      linear-gradient(to right, rgba(157, 178, 204, 0.042) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(157, 178, 204, 0.042) 1px, transparent 1px);
+    background-size: 280px 280px, 280px 280px, 56px 56px, 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 46%, #000 0%, rgba(0,0,0,0.68) 52%, transparent 84%);
+    mask-image: radial-gradient(ellipse 68% 64% at 50% 46%, #000 0%, rgba(0,0,0,0.68) 52%, transparent 84%);
+    opacity: 0.9;
+    pointer-events: none;
+  }
+  .horizon {
+    position: absolute;
+    left: 50%;
+    top: 73%;
+    width: min(1080px, 74vw);
+    height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(170, 194, 222, 0.13), transparent);
+    pointer-events: none;
+  }
+  .shell {
+    position: relative;
+    z-index: 2;
+    min-height: 100%;
+    display: grid;
+    place-items: center;
+    padding: 40px;
+    isolation: isolate;
+  }
+  .shell::before {
+    content: "";
+    position: absolute;
+    width: 620px;
+    height: 480px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(127, 155, 190, 0.11), transparent 68%);
+    filter: blur(30px);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .card {
+    width: 420px;
+    padding: 44px 40px 38px;
+    border-radius: 26px;
+    background: linear-gradient(180deg, rgba(30, 34, 42, 0.76) 0%, rgba(15, 17, 22, 0.92) 100%);
+    border: 1px solid var(--line);
+    box-shadow:
+      0 40px 110px rgba(0, 0, 0, 0.62),
+      0 2px 0 rgba(255, 255, 255, 0.05) inset,
+      0 0 0 1px rgba(255, 255, 255, 0.02);
+    -webkit-backdrop-filter: blur(28px) saturate(118%);
+    backdrop-filter: blur(28px) saturate(118%);
+    position: relative;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .icon {
+    width: 48px;
+    height: 48px;
+    display: block;
+    margin: 0 auto 24px;
+    color: #f3f6fa;
+    filter: drop-shadow(0 0 14px rgba(205, 222, 242, 0.12));
+  }
+  h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 24px;
+    line-height: 1.3;
+    letter-spacing: 0.015em;
+    font-weight: 600;
+    color: var(--text);
+  }
+  form { margin: 32px 0 0; }
+  .field {
+    height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--field);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .field + .field { margin-top: 12px; }
+  .field:focus-within {
+    border-color: rgba(154, 181, 213, 0.28);
+    box-shadow: 0 0 0 3px rgba(118, 148, 184, 0.07);
+  }
+  .field svg { width: 17px; height: 17px; flex: none; color: #6e7788; }
+  .field input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #e9edf3;
+    font: inherit;
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
+  }
+  .field input::placeholder { color: #596372; opacity: 1; }
+  .submit {
+    width: 100%;
+    height: 50px;
+    margin-top: 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #090b0f;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 0 rgba(255, 255, 255, 0.62) inset;
+  }
+  .submit:active { transform: translateY(0.5px); }
+  .forgot {
+    display: block;
+    width: max-content;
+    margin: 18px auto 0;
+    color: #7d8797;
+    font-size: 12.5px;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+  .forgot:hover { color: #a5afbd; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="grid"></div>
+    <div class="horizon"></div>
+    <main class="shell">
+      <section class="card" aria-label="邮件系统管理后台登录">
+        <svg class="icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <rect x="6.25" y="11.25" width="35.5" height="25.5" rx="4.25" stroke="currentColor" stroke-width="1.45"/>
+          <path d="M8.4 14.1 24 25.1l15.6-11" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8.6 34.1 19 24.7M39.4 34.1 29 24.7" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" opacity=".5"/>
+        </svg>
+        <h1>邮件系统管理后台</h1>
+
+        <form>
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+              <path d="m4.25 7.1 7.75 5.4 7.75-5.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <input type="email" placeholder="邮箱地址" autocomplete="username" />
+          </div>
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="5.25" y="10.25" width="13.5" height="9.5" rx="2.25" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M8.25 10V7.75a3.75 3.75 0 0 1 7.5 0V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="12" cy="14.55" r="1.05" fill="currentColor"/>
+            </svg>
+            <input type="password" placeholder="密码" autocomplete="current-password" />
+          </div>
+          <button class="submit" type="button">安全登录</button>
+          <a class="forgot" href="#">忘记密码</a>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
