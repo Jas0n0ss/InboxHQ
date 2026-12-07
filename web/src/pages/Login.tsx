@@ -5,7 +5,7 @@ import { useApp } from '../lib/store';
 import { Field, Modal, Spinner, useToast } from '../components/ui';
 
 export default function Login() {
-  const { login } = useApp();
+  const { login, appName } = useApp();
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -159,7 +159,7 @@ export default function Login() {
             <path d="M8.6 34.1 19 24.7M39.4 34.1 29 24.7" stroke="currentColor" strokeWidth="1.05" strokeLinecap="round" opacity=".5" />
           </svg>
         </div>
-        <h1 className="login-title">{mode === 'register' ? '创建邮箱账号' : '邮件系统管理后台'}</h1>
+        <h1 className="login-title">{mode === 'register' ? '创建邮箱账号' : appName}</h1>
         <p className="login-subtitle">
           {challenge ? '输入验证器中的 6 位验证码' : mode === 'login' ? '登录以管理邮件、域名与工作区' : '创建一个新的邮箱账号'}
         </p>
