@@ -1,4 +1,4 @@
-/** 待发邮件（定时发送、撤销发送窗口）：存成带 send_at 的草稿，到点由 cron 或 waitUntil 发出 */
+/** 待发邮件（定时发送）：存成带 send_at 的草稿，到点由 cron 或 waitUntil 发出 */
 import type { AuthUser, Env } from '../env';
 import { sendComposed, type ComposePayload } from '../routes/compose';
 import { now, parseJSON } from './util';

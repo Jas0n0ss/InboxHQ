@@ -8,12 +8,6 @@ export const MAX_ATTACHMENT_FILE_SIZE = 25 * 1024 * 1024;
 export const MAX_ATTACHMENT_TOTAL_SIZE = 25 * 1024 * 1024;
 
 /**
- * 带附件达到这个大小时，写信台直接在当前请求里发信，不走服务端「撤销发送」的
- * waitUntil 队列：大附件再加上撤销等待很容易超过 Worker 的后台执行时限。
- */
-export const UNDO_SEND_BYPASS_SIZE = 8 * 1024 * 1024;
-
-/**
  * Resend 不能直接发送的扩展名（https://resend.com/docs/knowledge-base/what-attachment-types-are-not-supported）。
  * 这类文件发送时会自动装进一个 zip，保证任何格式都能发出去。
  */

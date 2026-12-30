@@ -100,7 +100,6 @@ export function General() {
   const [pw, setPw] = useState({ old: '', next: '', confirm: '' });
   const [darkAdapt, setDarkAdapt] = useState(() => localStorage.getItem('cm.darkAdapt') !== 'off');
   const [notify, setNotify] = useState(notifyEnabled);
-  const [undoSend, setUndoSend] = useState(() => localStorage.getItem('cm.undoSend') ?? '10');
   const [composeMode, setComposeMode] = useState<'markdown' | 'plain'>(() => (localStorage.getItem('cm.composeMode') === 'plain' ? 'plain' : 'markdown'));
 
   async function saveProfile() {
@@ -161,21 +160,6 @@ export function General() {
             options={[
               { value: 'markdown', label: 'Markdown' },
               { value: 'plain', label: '原样发送' },
-            ]}
-          />
-        </Row>
-        <Row label="撤销发送" hint="点发送后等待几秒再真正发出，期间可以点「撤销」改回草稿">
-          <Segmented
-            value={undoSend}
-            onChange={(v) => {
-              setUndoSend(v);
-              localStorage.setItem('cm.undoSend', v);
-            }}
-            options={[
-              { value: '0', label: '关闭' },
-              { value: '5', label: '5 秒' },
-              { value: '10', label: '10 秒' },
-              { value: '20', label: '20 秒' },
             ]}
           />
         </Row>

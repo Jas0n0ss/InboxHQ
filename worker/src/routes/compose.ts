@@ -520,11 +520,11 @@ async function saveDraft(env: Env, user: AuthUser, p: ComposePayload): Promise<{
   return { id, updated_at: ts };
 }
 
-// ---------------- 定时发送 / 撤销发送 ----------------
+// ---------------- 定时发送 ----------------
 
 const MAX_SCHEDULE_MS = 30 * 24 * 3600_000;
 
-/** 存为待发草稿，到 sendAt 时发出。撤销窗口（几秒内）由 waitUntil 准时发，cron 每分钟兜底 */
+/** 存为待发草稿，到 sendAt 时发出。临近的由 waitUntil 准时发，cron 每分钟兜底 */
 compose.post('/schedule', async (c) => {
   const user = currentUser(c);
   const p = await c.req.json<ComposePayload & { sendAt: number }>();
@@ -536,11 +536,11 @@ compose.post('/schedule', async (c) => {
   if (n > 50) throw new HttpError(400, '单封邮件收件人不能超过 50 个');
   const { id } = await saveDraft(c.env, user, p);
   await c.env.DB.prepare(`UPDATE messages SET send_at = ?, send_error = NULL WHERE id = ? AND user_id = ? AND status = 'draft'`).bind(Math.max(sendAt, ts), id, user.id).run();
-  if (sendAt - ts < 25_000) c.executionCtx.waitUntil(sendWhenDue(c.env, id, sendAt).catch((e) => console.error('undo-window send failed', e)));
+  if (sendAt - ts < 25_000) c.executionCtx.waitUntil(sendWhenDue(c.env, id, sendAt).catch((e) => console.error('scheduled send failed', e)));
   return c.json({ ok: true, id, sendAt });
 });
 
-/** 取消定时 / 撤销发送：退回普通草稿 */
+/** 取消定时发送：退回普通草稿 */
 compose.post('/schedule/:id/cancel', async (c) => {
   const user = currentUser(c);
   const r = await c.env.DB.prepare(`UPDATE messages SET send_at = NULL, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'draft' AND send_at > 0`)

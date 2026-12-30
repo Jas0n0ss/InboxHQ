@@ -424,7 +424,7 @@ Attachment notes:
 - Each file and the total attachment size per message are limited to 25MB (Resend caps the encoded message at 40MB; this leaves room for base64 expansion and the body).
 - The browser uploads one file per request with up to 3 concurrent uploads and shows progress. The Worker streams the request body straight to R2 instead of parsing multipart and buffering the whole file.
 - Any format can be attached. Extensions that Resend refuses to send (`.exe`, `.js`, etc.) are automatically packed into `<original-name>.zip` at send time so recipients can extract them.
-- Attachments over 8MB skip the server-side undo-send wait queue and are sent in the current request, avoiding WaitUntil timeouts.
+- Clicking Send sends immediately with no default delay or undo window; use the clock button next to Send when you need to schedule a message.
 - At send time attachments are read from R2 as streams and encoded on the fly; archiving the `.eml` and copying attachments are streamed too. An archive/copy failure no longer reports an already-sent message as failed.
 
 Example:

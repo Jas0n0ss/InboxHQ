@@ -7,7 +7,7 @@
  *      原样发送 —— 不做任何解析、改写或格式注入，收件人看到的就是输入的原始字符与换行
  *  - AI 润色 / 扩写 / 纠错 / 精简 / 语气 / 翻译，支持撤销
  */
-import { MAX_ATTACHMENT_FILE_SIZE, MAX_ATTACHMENT_TOTAL_SIZE, UNDO_SEND_BYPASS_SIZE, needsZipWrap } from '@shared/attachments';
+import { MAX_ATTACHMENT_FILE_SIZE, MAX_ATTACHMENT_TOTAL_SIZE, needsZipWrap } from '@shared/attachments';
 import { renderMarkdownEmail } from '@shared/markdown';
 import {
   CheckCheck,
@@ -58,7 +58,7 @@ interface Signature {
 }
 
 export default function Composer({ init }: { init: ComposeInit }) {
-  const { mailboxes, user, closeComposer, openComposer, bump } = useApp();
+  const { mailboxes, user, closeComposer, bump } = useApp();
   const toast = useToast();
   const [from, setFrom] = useState(init.from || user?.default_from || mailboxes[0]?.address || '');
   const [to, setTo] = useState<Address[]>(init.to || []);
@@ -280,38 +280,18 @@ export default function Composer({ init }: { init: ComposeInit }) {
     closeComposer();
   }
 
-  /** 撤销发送的等待秒数，0 = 关闭（设置 → 通用） */
-  const undoSeconds = () => Number(localStorage.getItem('cm.undoSend') ?? 10) || 0;
-
   async function send(sendAt?: number) {
     if (!to.length && !cc.length && !bcc.length) return toast('请填写收件人', 'error');
     if (uploads.length) return toast('附件仍在上传中', 'error');
     if (!subject.trim() && !confirm('邮件没有主题，确定发送吗？')) return;
-    const attachmentBytes = attachments.reduce((n, a) => n + (a.size || 0), 0);
-    // 大附件不走服务端的撤销等待队列：后台 waitUntil 有执行时限，等待 10 秒后大文件很容易被中断
-    const wait = sendAt || attachmentBytes > UNDO_SEND_BYPASS_SIZE ? 0 : undoSeconds();
     setSending(true);
     try {
-      if (!sendAt && !wait) {
+      if (!sendAt) {
         await api.post('/compose/send', payload());
         toast(mode === 'markdown' ? '已发送（Markdown 已渲染为 HTML）' : '已发送（原样纯文本）', 'success');
       } else {
-        const r = await api.post<{ id: string }>('/compose/schedule', { ...payload(), sendAt: sendAt ?? Date.now() + wait * 1000 });
-        if (sendAt) toast(`已定时：${formatFullTime(sendAt)} 发送`, 'success');
-        else
-          toast(`${wait} 秒后发送`, 'info', {
-            label: '撤销',
-            ms: wait * 1000,
-            run: async () => {
-              try {
-                await api.post(`/compose/schedule/${r.id}/cancel`);
-                const d = await api.get<{ draft: ComposeInit }>(`/compose/drafts/${r.id}`);
-                openComposer({ ...d.draft, draftId: r.id });
-              } catch (e) {
-                toast((e as Error).message, 'error');
-              }
-            },
-          });
+        await api.post('/compose/schedule', { ...payload(), sendAt });
+        toast(`已定时：${formatFullTime(sendAt)} 发送`, 'success');
       }
       bump();
       closeComposer();
