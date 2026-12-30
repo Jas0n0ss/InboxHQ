@@ -62,6 +62,62 @@ export const api = {
   blob: async (path: string) => (await request('GET', path)).blob(),
 };
 
+export interface UploadOptions {
+  /** 已上传字节数、文件总字节数 */
+  onProgress?: (loaded: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
+/**
+ * 直接以原始请求体上传单个文件（不走 multipart）。
+ * 后端可以边收边写入 R2，避免全部缓冲后再写一遍。
+ */
+export function uploadFile<T>(path: string, file: File, options: UploadOptions = {}): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${path}`);
+    const token = getToken();
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+    if (file.type) xhr.setRequestHeader('Content-Type', file.type);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) options.onProgress?.(e.loaded, e.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as T);
+        } catch {
+          reject(new ApiError(xhr.status, '服务器返回了无法解析的响应'));
+        }
+        return;
+      }
+      let msg = `请求失败（${xhr.status}）`;
+      try {
+        msg = (JSON.parse(xhr.responseText) as { error?: string }).error || msg;
+      } catch {
+        /* ignore */
+      }
+      if (xhr.status === 401) {
+        setToken(null);
+        unauthorizedListeners.forEach((fn) => fn());
+      }
+      reject(new ApiError(xhr.status, msg));
+    };
+    xhr.onerror = () => reject(new ApiError(0, '网络错误，附件上传失败'));
+    xhr.onabort = () => reject(new ApiError(0, '上传已取消'));
+    if (options.signal) {
+      if (options.signal.aborted) {
+        reject(new DOMException('上传已取消', 'AbortError'));
+        return;
+      }
+      options.signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    }
+    // 直接发送 File：浏览器自动带上 Content-Length，进度也能按真实上传字节更新
+    xhr.send(file);
+  });
+}
+
 /** 通过带鉴权的 fetch 下载文件（不把 Token 放进 URL） */
 export async function downloadFile(path: string, filename: string) {
   const blob = await api.blob(path);

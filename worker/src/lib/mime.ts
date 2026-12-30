@@ -2,7 +2,8 @@
  * 构建标准 RFC 5322 / MIME 报文，用于发件归档到 R2（.eml）
  */
 import type { Address } from '../env';
-import { bytesToBase64, formatAddress } from './util';
+import { base64EncodedLength, bytesToStream, writeBase64Stream } from './base64';
+import { bytesToBase64, formatAddress, safeContentType } from './util';
 
 const enc = new TextEncoder();
 
@@ -25,6 +26,17 @@ export interface MimeInput {
   text: string;
   html?: string | null;
   attachments: MimeAttachment[];
+}
+
+export interface MimeAttachmentSource {
+  filename: string;
+  contentType: string;
+  size: number;
+  open: () => Promise<ReadableStream<Uint8Array>> | ReadableStream<Uint8Array>;
+}
+
+export interface MimeStreamInput extends Omit<MimeInput, 'attachments'> {
+  attachments: MimeAttachmentSource[];
 }
 
 function encodeWord(s: string): string {
@@ -50,7 +62,17 @@ function boundary(): string {
   return `----=_InboxHQ_${crypto.randomUUID().replace(/-/g, '')}`;
 }
 
-export function buildMime(input: MimeInput): string {
+function attachmentHeaders(a: { filename: string; contentType: string }): string {
+  const name = encodeWord(a.filename).replace(/"/g, '');
+  const contentType = safeContentType(a.contentType);
+  return [
+    `Content-Type: ${contentType}; name="${name}"`,
+    `Content-Disposition: attachment; filename="${name}"`,
+    'Content-Transfer-Encoding: base64',
+  ].join('\r\n');
+}
+
+function buildEnvelope(input: Omit<MimeInput, 'attachments'>): { headers: string[]; bodyPart: string } {
   const headers: string[] = [
     `From: ${encodeAddress(input.from)}`,
     input.to.length ? `To: ${input.to.map(encodeAddress).join(', ')}` : '',
@@ -74,6 +96,11 @@ export function buildMime(input: MimeInput): string {
   } else {
     bodyPart = textPart;
   }
+  return { headers, bodyPart };
+}
+
+export function buildMime(input: MimeInput): string {
+  const { headers, bodyPart } = buildEnvelope(input);
 
   if (!input.attachments.length) {
     return `${headers.join('\r\n')}\r\n${bodyPart}\r\n`;
@@ -81,20 +108,57 @@ export function buildMime(input: MimeInput): string {
   const mb = boundary();
   const parts = [`--${mb}`, bodyPart];
   for (const a of input.attachments) {
-    const name = encodeWord(a.filename).replace(/"/g, '');
     parts.push(
       `--${mb}`,
-      [
-        `Content-Type: ${a.contentType || 'application/octet-stream'}; name="${name}"`,
-        `Content-Disposition: attachment; filename="${name}"`,
-        'Content-Transfer-Encoding: base64',
-        '',
-        b64Body(a.content),
-      ].join('\r\n'),
+      [attachmentHeaders(a), '', b64Body(a.content)].join('\r\n'),
     );
   }
   parts.push(`--${mb}--`);
   return `${headers.join('\r\n')}\r\nContent-Type: multipart/mixed; boundary="${mb}"\r\n\r\n${parts.join('\r\n')}\r\n`;
+}
+
+/**
+ * 与 buildMime 生成相同的 RFC 822 报文，但附件内容从流里读取，
+ * 边读边 base64 写入，避免整封邮件在 Worker 内存里拼接。
+ */
+export function buildMimeStream(input: MimeStreamInput): { stream: ReadableStream<Uint8Array>; length: number } {
+  const enc = new TextEncoder();
+  const { headers, bodyPart } = buildEnvelope(input);
+  if (!input.attachments.length) {
+    const text = `${headers.join('\r\n')}\r\n${bodyPart}\r\n`;
+    return { stream: bytesToStream(enc.encode(text)), length: enc.encode(text).byteLength };
+  }
+
+  const mb = boundary();
+  const head = `${headers.join('\r\n')}\r\nContent-Type: multipart/mixed; boundary="${mb}"\r\n\r\n--${mb}\r\n${bodyPart}\r\n`;
+  const tail = `--${mb}--\r\n`;
+  const parts = input.attachments.map((a) => ({
+    source: a,
+    prefix: `--${mb}\r\n${attachmentHeaders(a)}\r\n\r\n`,
+    b64Length: base64EncodedLength(a.size, 76),
+  }));
+  let length = enc.encode(head).byteLength + enc.encode(tail).byteLength;
+  for (const p of parts) length += enc.encode(p.prefix).byteLength + p.b64Length + 2;
+
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const writeText = (s: string) => writer.write(enc.encode(s));
+  void (async () => {
+    try {
+      await writeText(head);
+      for (const p of parts) {
+        await writeText(p.prefix);
+        const source = await p.source.open();
+        await writeBase64Stream(source, (chunk) => writer.write(chunk), { lineLength: 76 });
+        await writeText('\r\n');
+      }
+      await writeText(tail);
+      await writer.close();
+    } catch (e) {
+      await writer.abort(e).catch(() => {});
+    }
+  })();
+  return { stream: readable, length };
 }
 
 export { formatAddress };

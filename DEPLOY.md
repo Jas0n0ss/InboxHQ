@@ -239,6 +239,7 @@ routes = [
 | `JWT_EXPIRES_HOURS` | var | `168` | 登录有效期（小时） |
 | `SEND_PROVIDER` | var | `resend` | `resend` 或 `log`（只记录不发送） |
 | `RESEND_API_KEY` | secret | — | Resend API Key |
+| `RESEND_API_URL` | var | `https://api.resend.com` | 可选，自建代理或本地测试时替换 Resend API 地址 |
 | `ARCHIVE_SENT_TO_R2` | var | `true` | 发件是否生成标准 MIME 存档到 R2 |
 | `AI_PROVIDER` | var | `openai` | `openai` / `anthropic` / `gemini` / `deepseek` / `openai_compatible` |
 | `AI_BASE_URL` | var | `https://api.openai.com/v1` | 默认 AI 接口地址 |
@@ -406,7 +407,7 @@ API Key 在「设置 → API Key」创建，完整值只显示一次。
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | `/send` 或 `/compose/send` | 发送邮件 |
-| POST | `/compose/upload` | `multipart/form-data`，字段 `file`，返回附件 `key` |
+| POST | `/compose/upload` | 上传附件。推荐直接把文件内容作为请求体（可带 `?raw=1` 强制此模式），用 `X-File-Name`（`encodeURIComponent`）或 `?filename=` 传文件名；也兼容 `multipart/form-data`（字段 `file`）。返回附件 `key` |
 | GET | `/compose/drafts` | 草稿列表 |
 | GET | `/compose/drafts/:id` | 草稿详情 |
 | POST | `/compose/drafts` | 新建或更新草稿（带 `draftId` 时更新） |
@@ -429,6 +430,14 @@ API Key 在「设置 → API Key」创建，完整值只显示一次。
 ```
 
 `to` / `cc` / `bcc` 可以是逗号分隔的字符串，也可以是 `[{name, address}]` 数组。`mode` 为 `plain` 时 `body` 原样作为纯文本发送。附件 `key` 可以是 `/compose/upload` 返回的上传文件、云盘文件（`drive/<userId>/...`）或可访问邮件的附件。
+
+附件说明：
+
+- 单个文件和整封邮件的附件总量上限都是 25MB（Resend 整封邮件编码后限制 40MB，这里留出 base64 与正文的余量）。
+- 浏览器端每个文件单独上传、最多 3 个并发并显示进度；Worker 边收请求体边写入 R2，不再先解析 multipart 或整体缓冲。
+- 任意格式都可以添加。Resend 禁止直接发送的扩展名（`.exe`、`.js` 等）会在发信时自动打包为 `<原文件名>.zip`，收件人解压即可。
+- 附件超过 8MB 时跳过服务端「撤销发送」等待队列，在当前请求里直接发送，避免 WaitUntil 后台时限导致失败。
+- 发信时附件从 R2 流式读取并编码，归档 `.eml` 和复制附件也走流式；归档/复制失败不会把已经发出的邮件报成失败。
 
 示例：
 
@@ -834,6 +843,8 @@ Google Workspace、Keycloak、Okta 的流程相同，只是 Discovery URL 与回
 **收不到邮件**：确认 Email Routing 已启用、Catch-all 或地址规则指向 `inboxhq` Worker；在 Worker 的 Observability 日志里查看 `email` 事件。收件地址没有对应邮箱时会直接退信；如果这是预期的地址，请先在「设置 → 邮箱与别名」创建邮箱，或显式配置域名 Catch-all。
 
 **发信报 `RESEND_API_KEY 未配置`**：执行 `npx wrangler secret put RESEND_API_KEY`。报 `domain is not verified` 时，回到 Resend 检查域名状态。
+
+**带附件的邮件发送失败 / 被退回**：单个附件和整封邮件的附件总量上限是 25MB（Resend 编码后 40MB），超限时上传阶段就会提示。`.exe`、`.js` 等 Resend 禁发的扩展名会自动打包为 `.zip` 后发送；个别收件方（如 Outlook.com）自己的附件限制更低，这种情况请改用云盘链接。
 
 **页面提示数据库尚未初始化**：执行 `npm run db:migrate:remote`（本地为 `:local`）。
 

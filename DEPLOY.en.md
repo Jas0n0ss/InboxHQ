@@ -233,6 +233,7 @@ Without the token, the workflow only type-checks and builds, and skips the deplo
 | `JWT_EXPIRES_HOURS` | var | `168` | Sign-in lifetime in hours |
 | `SEND_PROVIDER` | var | `resend` | `resend` or `log` (record without sending) |
 | `RESEND_API_KEY` | secret | — | Resend API key |
+| `RESEND_API_URL` | var | `https://api.resend.com` | Optional; override the Resend API endpoint for a proxy or local testing |
 | `ARCHIVE_SENT_TO_R2` | var | `true` | Whether to archive sent mail to R2 as standard MIME |
 | `AI_PROVIDER` | var | `openai` | `openai` / `anthropic` / `gemini` / `deepseek` / `openai_compatible` |
 | `AI_BASE_URL` | var | `https://api.openai.com/v1` | Default AI endpoint |
@@ -394,7 +395,7 @@ Create API keys under Settings → API Key. The full key is shown only once.
 | Method | Path | Description |
 | --- | --- | --- |
 | POST | `/send` or `/compose/send` | Send mail |
-| POST | `/compose/upload` | `multipart/form-data` with field `file`; returns the attachment `key` |
+| POST | `/compose/upload` | Upload an attachment. Recommended: send the file bytes as the request body (add `?raw=1` to force this mode) and pass the file name with `X-File-Name` (`encodeURIComponent`) or `?filename=`. The legacy `multipart/form-data` field `file` is still accepted. Returns the attachment `key` |
 | GET | `/compose/drafts` | List drafts |
 | GET | `/compose/drafts/:id` | Draft details |
 | POST | `/compose/drafts` | Create or update a draft (updates when `draftId` is given) |
@@ -417,6 +418,14 @@ Send request body:
 ```
 
 `to` / `cc` / `bcc` can be a comma-separated string or an array of `[{name, address}]`. With `mode` set to `plain`, `body` is sent as plain text exactly as given. An attachment `key` can be an upload returned by `/compose/upload`, a drive file (`drive/<userId>/...`) or an attachment of a message you can access.
+
+Attachment notes:
+
+- Each file and the total attachment size per message are limited to 25MB (Resend caps the encoded message at 40MB; this leaves room for base64 expansion and the body).
+- The browser uploads one file per request with up to 3 concurrent uploads and shows progress. The Worker streams the request body straight to R2 instead of parsing multipart and buffering the whole file.
+- Any format can be attached. Extensions that Resend refuses to send (`.exe`, `.js`, etc.) are automatically packed into `<original-name>.zip` at send time so recipients can extract them.
+- Attachments over 8MB skip the server-side undo-send wait queue and are sent in the current request, avoiding WaitUntil timeouts.
+- At send time attachments are read from R2 as streams and encoded on the fly; archiving the `.eml` and copying attachments are streamed too. An archive/copy failure no longer reports an already-sent message as failed.
 
 Example:
 
@@ -794,6 +803,8 @@ Every sign-in is logged with its result and reason (never the password), for exa
 **No mail arrives**: check that Email Routing is enabled and the catch-all or address rules point to the `inboxhq` Worker, and look for `email` events in the Worker's Observability logs. When a recipient address has no mailbox, the message is rejected with a bounce; to accept it, create the mailbox under Settings → Mailboxes & aliases or explicitly configure a domain catch-all.
 
 **Sending fails with `RESEND_API_KEY 未配置` (not configured)**: run `npx wrangler secret put RESEND_API_KEY`. For `domain is not verified`, check the domain's status in Resend.
+
+**Mail with attachments fails or bounces**: each file and the total attachment size per message are capped at 25MB (Resend caps the encoded message at 40MB), and exceeding the limit is reported at upload time. Extensions Resend refuses to send (`.exe`, `.js`, etc.) are automatically packed into a `.zip`. Some recipients (such as Outlook.com) enforce lower limits of their own; use a drive link in that case.
 
 **The page says the database is not initialized**: run `npm run db:migrate:remote` (`:local` for local development).
 

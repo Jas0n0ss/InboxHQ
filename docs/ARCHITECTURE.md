@@ -163,6 +163,8 @@ sequenceDiagram
     participant RS as Resend
     participant D1
 
+    UI->>W: 每个附件单独上传（请求体直接是文件，X-File-Name，最多 3 个并发）
+    W->>R2: 请求体流式写入 uploads/，不解析 multipart、不整体缓冲
     UI->>W: 发件地址、收件人、正文、模式、附件引用
     W->>D1: 校验发件地址属于当前用户
     alt Markdown 模式
@@ -170,10 +172,10 @@ sequenceDiagram
     else 原样发送
         W->>W: 只发 text/plain，正文逐字不改
     end
-    W->>R2: 读取附件（本地上传 / 云盘 / 原邮件附件 / 原始 .eml）
-    W->>RS: POST /emails（附 In-Reply-To、References）
+    W->>R2: 流式读取附件（本地上传 / 云盘 / 原邮件附件 / 原始 .eml），Resend 禁止的扩展名先打包成 zip
+    W->>RS: POST /emails（附 In-Reply-To、References，JSON 请求体流式构造）
     RS-->>W: provider_id
-    W->>R2: 用 mime.ts 生成发出邮件的 .eml 存档
+    W->>R2: 用 mime.ts 流式生成发出邮件的 .eml 存档，并流式复制附件
     W->>D1: 写入 messages（direction=outbound），更新线程与联系人
 ```
 

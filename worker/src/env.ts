@@ -15,6 +15,8 @@ export interface Env {
 
   SEND_PROVIDER?: string;
   RESEND_API_KEY?: string;
+  /** 可选：Resend API 地址，默认 https://api.resend.com */
+  RESEND_API_URL?: string;
   ARCHIVE_SENT_TO_R2?: string;
 
   AI_PROVIDER?: string;

@@ -6,19 +6,77 @@
  *  - plain   ：body 原样作为 text/plain 发送，不做任何解析、改写或格式注入（不追加签名、不追加 HTML）
  */
 import { Hono } from 'hono';
+import { MAX_ATTACHMENT_FILE_SIZE, MAX_ATTACHMENT_TOTAL_SIZE } from '../../../shared/attachments';
 import { renderMarkdownEmail } from '../../../shared/markdown';
 import type { Address, AppEnv, AuthUser, Env } from '../env';
+import { normalizeAttachment, openAttachmentStream, type OutgoingAttachment } from '../lib/attachments';
 import { currentUser, HttpError } from '../lib/auth';
 import { accessibleMailboxes, sendableAddresses, storeBody, type MailboxRow } from '../lib/db';
-import { buildMime } from '../lib/mime';
+import { buildMimeStream } from '../lib/mime';
 import { sendWhenDue } from '../lib/outbox';
 import { sendEmail } from '../lib/sender';
 import { findOrCreateThread, refreshThread, touchContacts } from '../lib/threads';
-import { domainOf, fileKeySafeMsgId, now, parseAddressList, parseJSON, parseReferences, preview, safeFilename, uid, yearMonth } from '../lib/util';
+import { domainOf, fileKeySafeMsgId, now, parseAddressList, parseJSON, parseReferences, preview, safeContentType, safeFilename, uid, yearMonth } from '../lib/util';
 
 const compose = new Hono<AppEnv>();
 
-const MAX_TOTAL_ATTACHMENTS = 35 * 1024 * 1024;
+const MAX_FILE_MB = Math.round(MAX_ATTACHMENT_FILE_SIZE / 1024 / 1024);
+const MAX_TOTAL_MB = Math.round(MAX_ATTACHMENT_TOTAL_SIZE / 1024 / 1024);
+
+function decodeHeaderName(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** 没有 Content-Length 时按块读取，并在超过上限时立即停止，避免把超大请求读进内存 */
+async function readBoundedBody(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.byteLength) continue;
+      total += value.byteLength;
+      if (total > limit) throw new HttpError(413, `附件单个文件不能超过 ${MAX_FILE_MB}MB`);
+      chunks.push(value);
+    }
+  } catch (e) {
+    await reader.cancel().catch(() => {});
+    throw e;
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.byteLength;
+  }
+  return out;
+}
+
+/** 写入定长流：给 R2 一个已知长度，边读边写，不把内容整体读进内存 */
+async function putReadable(env: Env, key: string, stream: ReadableStream<Uint8Array>, length: number, options: R2PutOptions): Promise<void> {
+  const { readable, writable } = new FixedLengthStream(length);
+  const pipe = stream.pipeTo(writable);
+  await Promise.all([env.BUCKET.put(key, readable, options), pipe]);
+}
+
+/** 把发送后的附件复制到 attachments/{message_id}/ 下 */
+async function copyOutgoingAttachment(env: Env, key: string, a: OutgoingAttachment): Promise<void> {
+  const options: R2PutOptions = { httpMetadata: { contentType: a.contentType } };
+  if (a.content) {
+    await env.BUCKET.put(key, a.content, options);
+    return;
+  }
+  if (!a.srcKey) throw new HttpError(404, `附件不存在：${a.filename}`);
+  const obj = await env.BUCKET.get(a.srcKey);
+  if (!obj) throw new HttpError(404, `附件不存在：${a.filename}`);
+  await putReadable(env, key, obj.body, obj.size, options);
+}
 
 export interface ComposeAttachment {
   key: string;
@@ -65,16 +123,55 @@ async function canUseKey(env: Env, user: AuthUser, key: string): Promise<boolean
 
 compose.post('/upload', async (c) => {
   const user = currentUser(c);
-  const form = await c.req.formData();
-  const files = form.getAll('file').filter((f): f is File => typeof f !== 'string');
-  if (!files.length) throw new HttpError(400, '请选择文件');
-  const out = [];
-  for (const f of files) {
-    if (f.size > 25 * 1024 * 1024) throw new HttpError(413, `附件「${f.name}」超过 25MB`);
-    const filename = safeFilename(f.name);
-    const key = `uploads/${user.id}/${uid()}/${filename}`;
-    await c.env.BUCKET.put(key, f.stream(), { httpMetadata: { contentType: f.type || 'application/octet-stream' } });
-    out.push({ key, filename, mime: f.type || 'application/octet-stream', size: f.size });
+  const out: { key: string; filename: string; mime: string; size: number }[] = [];
+  const header = (c.req.header('content-type') || '').toLowerCase();
+  const rawRequested = c.req.query('raw') === '1';
+
+  if (!rawRequested && header.startsWith('multipart/form-data')) {
+    // 兼容旧版 / 外部客户端：一次性表单上传
+    const form = await c.req.formData();
+    const files = form.getAll('file').filter((f): f is File => typeof f !== 'string');
+    if (!files.length) throw new HttpError(400, '请选择文件');
+    let total = 0;
+    for (const f of files) {
+      if (f.size > MAX_ATTACHMENT_FILE_SIZE) throw new HttpError(413, `附件「${f.name}」超过 ${MAX_FILE_MB}MB`);
+      total += f.size;
+      if (total > MAX_ATTACHMENT_TOTAL_SIZE) throw new HttpError(413, `附件总大小超过 ${MAX_TOTAL_MB}MB`);
+    }
+    for (const f of files) {
+      const filename = safeFilename(f.name);
+      const key = `uploads/${user.id}/${uid()}/${filename}`;
+      const mime = safeContentType(f.type);
+      await c.env.BUCKET.put(key, f.stream(), { httpMetadata: { contentType: mime } });
+      out.push({ key, filename, mime, size: f.size });
+    }
+    return c.json({ files: out });
+  }
+
+  // 快速路径：一个请求传一个文件，请求体直接流式写入 R2。
+  // 不再解析 multipart，也不会先把整个文件缓冲到 Worker 内存。
+  const nameHeader = c.req.header('x-file-name');
+  const filename = safeFilename(nameHeader ? decodeHeaderName(nameHeader) : c.req.query('filename') || 'file');
+  const mime = safeContentType(c.req.header('content-type'));
+  const key = `uploads/${user.id}/${uid()}/${filename}`;
+  const declared = Number(c.req.header('content-length'));
+
+  if (declared === 0) {
+    await c.env.BUCKET.put(key, new Uint8Array(0), { httpMetadata: { contentType: mime } });
+    out.push({ key, filename, mime, size: 0 });
+  } else if (!Number.isFinite(declared) || declared < 0) {
+    const body = c.req.raw.body;
+    if (!body) throw new HttpError(400, '请选择文件');
+    const bytes = await readBoundedBody(body, MAX_ATTACHMENT_FILE_SIZE);
+    await c.env.BUCKET.put(key, bytes, { httpMetadata: { contentType: mime } });
+    out.push({ key, filename, mime, size: bytes.byteLength });
+  } else {
+    if (declared > MAX_ATTACHMENT_FILE_SIZE) throw new HttpError(413, `附件「${filename}」超过 ${MAX_FILE_MB}MB`);
+    const body = c.req.raw.body;
+    if (!body) throw new HttpError(400, '请选择文件');
+    // 请求自带 Content-Length，包一层定长流再写给 R2，避免 "readable stream must have a known length"
+    await putReadable(c.env, key, body, declared, { httpMetadata: { contentType: mime } });
+    out.push({ key, filename, mime, size: declared });
   }
   return c.json({ files: out });
 });
@@ -129,22 +226,30 @@ export async function sendComposed(env: Env, user: AuthUser, p: ComposePayload) 
     }
   }
 
-  // 附件
-  const attachments: { filename: string; contentType: string; content: Uint8Array; srcKey: string }[] = [];
+  // 附件：只做权限与大小检查，内容在发送时从 R2 流式读取
+  const items = await Promise.all(
+    (p.attachments || []).map(async (a) => {
+      if (!(await canUseKey(env, user, a.key))) throw new HttpError(403, `无权使用附件：${a.filename}`);
+      const obj = await env.BUCKET.head(a.key);
+      if (!obj) throw new HttpError(404, `附件不存在：${a.filename}`);
+      return { a, obj };
+    }),
+  );
+  const attachments: OutgoingAttachment[] = [];
   let total = 0;
-  for (const a of p.attachments || []) {
-    if (!(await canUseKey(env, user, a.key))) throw new HttpError(403, `无权使用附件：${a.filename}`);
-    const obj = await env.BUCKET.get(a.key);
-    if (!obj) throw new HttpError(404, `附件不存在：${a.filename}`);
-    const content = new Uint8Array(await obj.arrayBuffer());
-    total += content.byteLength;
-    if (total > MAX_TOTAL_ATTACHMENTS) throw new HttpError(413, '附件总大小超过 35MB');
-    attachments.push({
-      filename: safeFilename(a.filename || a.key.split('/').pop() || 'file'),
-      contentType: a.mime || obj.httpMetadata?.contentType || 'application/octet-stream',
-      content,
-      srcKey: a.key,
-    });
+  for (const { a, obj } of items) {
+    if (obj.size > MAX_ATTACHMENT_FILE_SIZE) throw new HttpError(413, `附件「${a.filename}」超过 ${MAX_FILE_MB}MB`);
+    total += obj.size;
+    if (total > MAX_ATTACHMENT_TOTAL_SIZE) throw new HttpError(413, `附件总大小超过 ${MAX_TOTAL_MB}MB，请减少附件或改用云盘链接`);
+    attachments.push(
+      normalizeAttachment({
+        filename: a.filename || a.key.split('/').pop() || 'file',
+        contentType: a.mime || obj.httpMetadata?.contentType,
+        srcKey: a.key,
+        sourceKey: a.key,
+        size: obj.size,
+      }),
+    );
   }
 
   const { text, html } = buildBodies(mode, body);
@@ -180,7 +285,7 @@ export interface DeliverInput {
   html: string | null;
   mode: 'markdown' | 'plain' | 'html';
   bodySource: string | null;
-  attachments: { filename: string; contentType: string; content: Uint8Array; srcKey: string | null }[];
+  attachments: OutgoingAttachment[];
   threadId: string | null;
   inReplyTo: string | null;
   references: string[];
@@ -193,7 +298,6 @@ export interface DeliverInput {
 export async function deliverAndStore(env: Env, user: AuthUser, d: DeliverInput) {
   const { sender, storeBox, fromAddr, to, cc, bcc, subject, text, html, mode, attachments, inReplyTo, references } = d;
   let threadId = d.threadId;
-  const total = attachments.reduce((n, a) => n + a.content.byteLength, 0);
   const id = uid('msg');
   const messageIdHeader = d.messageIdHeader || `${crypto.randomUUID()}@${domainOf(sender.address)}`;
   const headers: Record<string, string> = { 'X-Entity-Ref-ID': id };
@@ -201,42 +305,74 @@ export async function deliverAndStore(env: Env, user: AuthUser, d: DeliverInput)
   if (references.length) headers['References'] = references.map((r) => `<${r}>`).join(' ');
 
   const result = await sendEmail(env, { from: fromAddr, to, cc, bcc, subject, text, html, headers, attachments });
+  // 实际发出的附件：被发信渠道限制的扩展名会变成 zip
+  const sent = result.attachments;
+  const total = sent.reduce((n, a) => n + a.size, 0);
 
   const ts = now();
-  // 发信成功后，归档原文、复制附件、找线程、存正文互不依赖，并发执行
+  // 发信成功后，归档原文、复制附件、找线程、存正文互不依赖，并发执行。
+  // 归档/复制失败不再让整次发送报错，否则邮件其实已经发出，用户重试会造成重复发送。
+  const enc = new TextEncoder();
   let rawKey: string | null = null;
-  let size = text.length + (html?.length || 0) + total;
-  const writes: Promise<unknown>[] = [];
+  let size = enc.encode(text).byteLength + (html ? enc.encode(html).byteLength : 0) + total;
+  const threadPromise = threadId ? Promise.resolve(threadId) : findOrCreateThread(env, { mailboxId: storeBox.id, subject, inReplyTo, references, ts });
+  const bodyPromise = storeBody(env, id, text, html);
+
+  let archivePromise: Promise<void> = Promise.resolve();
   if ((env.ARCHIVE_SENT_TO_R2 || 'true') !== 'false') {
-    const mime = buildMime({ from: fromAddr, to, cc, subject, messageId: messageIdHeader, inReplyTo, references, text, html, attachments });
     const { year, month } = yearMonth(ts);
-    rawKey = `emails/${year}/${month}/${fileKeySafeMsgId(messageIdHeader)}-${id}.eml`;
-    writes.push(env.BUCKET.put(rawKey, mime, { httpMetadata: { contentType: 'message/rfc822' } }));
-    size = mime.length;
+    const key = `emails/${year}/${month}/${fileKeySafeMsgId(messageIdHeader)}-${id}.eml`;
+    const mime = buildMimeStream({
+      from: fromAddr,
+      to,
+      cc,
+      subject,
+      messageId: messageIdHeader,
+      inReplyTo,
+      references,
+      text,
+      html,
+      attachments: sent.map((a) => ({
+        filename: a.filename,
+        contentType: a.contentType,
+        size: a.size,
+        open: () => openAttachmentStream(env, a),
+      })),
+    });
+    archivePromise = putReadable(env, key, mime.stream, mime.length, { httpMetadata: { contentType: 'message/rfc822' } })
+      .then(() => {
+        rawKey = key;
+        size = mime.length;
+      })
+      .catch((e) => console.error('archive sent message failed', id, e));
   }
 
   // 附件复制到 attachments/{message_id}/{filename}
-  const attRows = [];
+  const attRows: { id: string; name: string; mime: string; size: number; key: string }[] = [];
+  const copyResults: Promise<boolean>[] = [];
   const used = new Set<string>();
-  for (const a of attachments) {
+  for (const a of sent) {
     let name = a.filename;
     if (used.has(name)) name = `${used.size + 1}-${name}`;
     used.add(name);
     const key = `attachments/${id}/${name}`;
-    writes.push(
-      env.BUCKET.put(key, a.content, { httpMetadata: { contentType: a.contentType } }).then(() =>
-        a.srcKey?.startsWith(`uploads/${user.id}/`) ? env.BUCKET.delete(a.srcKey) : undefined,
+    attRows.push({ id: uid('att'), name, mime: a.contentType, size: a.size, key });
+    copyResults.push(
+      copyOutgoingAttachment(env, key, a).then(
+        () => true,
+        (e) => {
+          console.error('copy sent attachment failed', id, name, e);
+          return false;
+        },
       ),
     );
-    attRows.push({ id: uid('att'), name, mime: a.contentType, size: a.content.byteLength, key });
   }
 
-  const [tid, stored] = await Promise.all([
-    threadId ? Promise.resolve(threadId) : findOrCreateThread(env, { mailboxId: storeBox.id, subject, inReplyTo, references, ts }),
-    storeBody(env, id, text, html),
-    ...writes,
-  ]);
+  const [tid, stored, copied] = await Promise.all([threadPromise, bodyPromise, Promise.all(copyResults)]);
   threadId = tid as string;
+  await archivePromise;
+  const storedRows = attRows.filter((_, i) => copied[i]);
+
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO messages (id, thread_id, mailbox_id, user_id, message_id_header, in_reply_to, references_header, direction, status,
@@ -265,13 +401,13 @@ export async function deliverAndStore(env: Env, user: AuthUser, d: DeliverInput)
       d.bodySource,
       rawKey,
       size,
-      attRows.length ? 1 : 0,
+      storedRows.length ? 1 : 0,
       result.providerId,
       ts,
       ts,
       ts,
     ),
-    ...attRows.map((a) =>
+    ...storedRows.map((a) =>
       env.DB.prepare('INSERT INTO attachments (id, message_id, filename, mime_type, size, r2_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(
         a.id,
         id,
@@ -284,6 +420,16 @@ export async function deliverAndStore(env: Env, user: AuthUser, d: DeliverInput)
     ),
     env.DB.prepare('UPDATE threads SET is_trashed = 0 WHERE id = ?').bind(threadId),
   ]);
+
+  // 发送成功后清理本次上传的临时附件；复制失败时也清理，原文件不再需要
+  const sources = new Set<string>();
+  for (const a of sent) {
+    if (a.sourceKey?.startsWith(`uploads/${user.id}/`)) sources.add(a.sourceKey);
+  }
+  if (sources.size) {
+    await Promise.all([...sources].map((key) => env.BUCKET.delete(key).catch((e) => console.error('delete upload failed', key, e))));
+  }
+
   await refreshThread(env, threadId);
   await touchContacts(env, user.id, [...to, ...cc, ...bcc], [sender.address], true);
 

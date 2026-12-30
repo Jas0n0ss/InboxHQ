@@ -27,7 +27,14 @@ const app = new Hono<AppEnv>();
 
 app.use('/api/*', secureHeaders());
 // 外部调用（API Key）允许跨域；浏览器端同源访问不受影响
-app.use('/api/*', cors({ origin: '*', allowHeaders: ['Authorization', 'Content-Type', 'X-API-Key'], allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'] }));
+app.use(
+  '/api/*',
+  cors({
+    origin: '*',
+    allowHeaders: ['Authorization', 'Content-Type', 'X-API-Key', 'X-File-Name'],
+    allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  }),
+);
 
 app.use('/api/*', async (c, next) => {
   try {

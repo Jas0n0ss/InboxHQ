@@ -94,7 +94,18 @@ export function escapeHtml(s: string): string {
 
 export function safeFilename(name: string): string {
   const cleaned = (name || 'file').replace(/[\\/\x00-\x1f\x7f]/g, '_').replace(/^\.+/, '_').trim();
-  return cleaned.slice(0, 180) || 'file';
+  if (cleaned.length <= 180) return cleaned || 'file';
+  // 超长文件名截断时保留扩展名，避免已经打包成 .zip 的附件又被当成危险格式
+  const dot = cleaned.lastIndexOf('.');
+  const ext = dot > 0 && cleaned.length - dot <= 20 ? cleaned.slice(dot) : '';
+  return (cleaned.slice(0, 180 - ext.length) + ext) || 'file';
+}
+
+/** 只接受标准的 `type/subtype`，避免把换行或参数注入 MIME 头与 R2 元数据 */
+export function safeContentType(value: string | null | undefined, fallback = 'application/octet-stream'): string {
+  const raw = (value || '').split(';')[0].trim().toLowerCase();
+  if (!raw) return fallback;
+  return /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(raw) ? raw : fallback;
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {

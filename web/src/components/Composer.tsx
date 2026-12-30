@@ -7,6 +7,7 @@
  *      原样发送 —— 不做任何解析、改写或格式注入，收件人看到的就是输入的原始字符与换行
  *  - AI 润色 / 扩写 / 纠错 / 精简 / 语气 / 翻译，支持撤销
  */
+import { MAX_ATTACHMENT_FILE_SIZE, MAX_ATTACHMENT_TOTAL_SIZE, UNDO_SEND_BYPASS_SIZE, needsZipWrap } from '@shared/attachments';
 import { renderMarkdownEmail } from '@shared/markdown';
 import {
   CheckCheck,
@@ -28,7 +29,7 @@ import {
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AiToolbar } from './AiToolbar';
-import { api } from '../lib/api';
+import { api, uploadFile } from '../lib/api';
 import { clampComposePosition, readComposePosition, saveComposePosition } from '../lib/compose-window';
 import { handleMarkdownShortcut } from '../lib/markdown-edit';
 import { formatFullTime, formatSize, htmlToText } from '../lib/format';
@@ -41,6 +42,12 @@ import { Menu, MenuItem, MenuSep, Modal, Segmented, useToast } from './ui';
 
 type Mode = 'markdown' | 'plain';
 
+interface PendingUpload {
+  id: string;
+  name: string;
+  size: number;
+  loaded: number;
+}
 
 interface Signature {
   id: string;
@@ -62,7 +69,8 @@ export default function Composer({ init }: { init: ComposeInit }) {
   const [mode, setMode] = useState<Mode>(init.mode || (localStorage.getItem('cm.composeMode') as Mode) || 'markdown');
   const [body, setBody] = useState(init.body || '');
   const [attachments, setAttachments] = useState<ComposeAttachment[]>(init.attachments || []);
-  const [uploading, setUploading] = useState(0);
+  const [uploads, setUploads] = useState<PendingUpload[]>([]);
+  const uploadSeq = useRef(0);
   const [draftId, setDraftId] = useState<string | undefined>(init.draftId);
   const [scheduling, setScheduling] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -255,6 +263,11 @@ export default function Composer({ init }: { init: ComposeInit }) {
     setter(v);
   };
 
+  const markDirty = () => {
+    dirty.current = true;
+    setSaveState('idle');
+  };
+
   async function close() {
     if (dirty.current && (body.trim() || subject.trim() || to.length)) await saveDraft(true);
     closeComposer();
@@ -272,9 +285,11 @@ export default function Composer({ init }: { init: ComposeInit }) {
 
   async function send(sendAt?: number) {
     if (!to.length && !cc.length && !bcc.length) return toast('请填写收件人', 'error');
-    if (uploading) return toast('附件仍在上传中', 'error');
+    if (uploads.length) return toast('附件仍在上传中', 'error');
     if (!subject.trim() && !confirm('邮件没有主题，确定发送吗？')) return;
-    const wait = sendAt ? 0 : undoSeconds();
+    const attachmentBytes = attachments.reduce((n, a) => n + (a.size || 0), 0);
+    // 大附件不走服务端的撤销等待队列：后台 waitUntil 有执行时限，等待 10 秒后大文件很容易被中断
+    const wait = sendAt || attachmentBytes > UNDO_SEND_BYPASS_SIZE ? 0 : undoSeconds();
     setSending(true);
     try {
       if (!sendAt && !wait) {
@@ -306,20 +321,79 @@ export default function Composer({ init }: { init: ComposeInit }) {
     }
   }
 
+  function addAttachments(files: ComposeAttachment[]) {
+    const pendingBytes = uploads.reduce((n, u) => n + u.size, 0);
+    let total = attachments.reduce((n, a) => n + (a.size || 0), 0) + pendingBytes;
+    const accepted: ComposeAttachment[] = [];
+    for (const f of files) {
+      if (attachments.some((a) => a.key === f.key)) continue;
+      const size = f.size || 0;
+      if (size > MAX_ATTACHMENT_FILE_SIZE) {
+        toast(`附件「${f.filename}」超过 ${formatSize(MAX_ATTACHMENT_FILE_SIZE)}`, 'error');
+        continue;
+      }
+      if (total + size > MAX_ATTACHMENT_TOTAL_SIZE) {
+        toast(`附件总大小不能超过 ${formatSize(MAX_ATTACHMENT_TOTAL_SIZE)}`, 'error');
+        continue;
+      }
+      total += size;
+      accepted.push(f);
+    }
+    if (!accepted.length) return;
+    markDirty();
+    setAttachments((prev) => [...prev, ...accepted.filter((f) => !prev.some((a) => a.key === f.key))]);
+  }
+
   async function upload(files: FileList | null) {
     if (!files?.length) return;
-    const fd = new FormData();
-    [...files].forEach((f) => fd.append('file', f));
-    setUploading((n) => n + files.length);
-    try {
-      const r = await api.post<{ files: ComposeAttachment[] }>('/compose/upload', fd);
-      touch(setAttachments)([...attachments, ...r.files]);
-    } catch (e) {
-      toast((e as Error).message, 'error');
-    } finally {
-      setUploading((n) => n - files.length);
-      if (fileRef.current) fileRef.current.value = '';
+    const list = [...files];
+    let total = attachments.reduce((n, a) => n + (a.size || 0), 0) + uploads.reduce((n, u) => n + u.size, 0);
+    const accepted: File[] = [];
+    for (const f of list) {
+      if (f.size > MAX_ATTACHMENT_FILE_SIZE) {
+        toast(`附件「${f.name}」超过 ${formatSize(MAX_ATTACHMENT_FILE_SIZE)}`, 'error');
+        continue;
+      }
+      if (total + f.size > MAX_ATTACHMENT_TOTAL_SIZE) {
+        toast(`附件总大小不能超过 ${formatSize(MAX_ATTACHMENT_TOTAL_SIZE)}`, 'error');
+        continue;
+      }
+      total += f.size;
+      accepted.push(f);
     }
+    if (fileRef.current) fileRef.current.value = '';
+    if (!accepted.length) return;
+
+    const tasks = accepted.map((file) => ({ file, id: String(++uploadSeq.current) }));
+    setUploads((prev) => [...prev, ...tasks.map((t) => ({ id: t.id, name: t.file.name, size: t.file.size, loaded: 0 }))]);
+
+    // 同一个文件一个请求，最多并发 3 个；边传边写 R2，速度快且不占 Worker 内存
+    let cursor = 0;
+    const worker = async () => {
+      for (;;) {
+        const task = tasks[cursor++];
+        if (!task) return;
+        try {
+          // 进度事件很密，限制到约 8 次/秒，避免上传时整棵写信台反复重渲染
+          let lastProgressAt = 0;
+          const r = await uploadFile<{ files: ComposeAttachment[] }>('/compose/upload?raw=1', task.file, {
+            onProgress: (loaded) => {
+              const now = performance.now();
+              if (now - lastProgressAt < 120) return;
+              lastProgressAt = now;
+              setUploads((prev) => prev.map((u) => (u.id === task.id ? { ...u, loaded } : u)));
+            },
+          });
+          markDirty();
+          setAttachments((prev) => [...prev, ...r.files]);
+        } catch (e) {
+          toast((e as Error).message, 'error');
+        } finally {
+          setUploads((prev) => prev.filter((u) => u.id !== task.id));
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, tasks.length) }, () => worker()));
   }
 
   function insertSignature(html: string) {
@@ -359,6 +433,7 @@ export default function Composer({ init }: { init: ComposeInit }) {
     return () => window.removeEventListener('keydown', on);
   });
 
+  const attachmentBytes = attachments.reduce((n, a) => n + (a.size || 0), 0) + uploads.reduce((n, u) => n + u.size, 0);
   const frame =
     // 手机上写信直接全屏；桌面浮窗位置由拖动状态决定，默认落在右下角
     size === 'max' ? 'inset-0 md:inset-8' : size === 'min' ? 'bottom-0 right-4 h-[46px]' : 'inset-0 md:inset-auto md:h-[640px]';
@@ -565,31 +640,41 @@ export default function Composer({ init }: { init: ComposeInit }) {
             )}
           </div>
 
-          {(attachments.length > 0 || uploading > 0) && (
+          {(attachments.length > 0 || uploads.length > 0) && (
             <div className="hairline-t flex max-h-24 flex-none flex-wrap gap-1.5 overflow-auto px-4 py-2">
               {attachments.map((a) => (
                 <span key={a.key} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-2 pl-2 pr-1 text-[12px]">
                   <Paperclip size={12} className="text-fg-3" />
                   <span className="max-w-[180px] truncate">{a.filename}</span>
+                  {needsZipWrap(a.filename) && (
+                    <span className="rounded bg-accent-soft px-1 text-[10px] text-accent" title="发信服务不能直接发送这种格式，发送时会自动打包为 zip">
+                      自动打包
+                    </span>
+                  )}
                   {a.size ? <span className="text-fg-3">{formatSize(a.size)}</span> : null}
                   <button className="flex h-5 w-5 items-center justify-center rounded hover:bg-hover" onClick={() => touch(setAttachments)(attachments.filter((x) => x.key !== a.key))} aria-label={`移除 ${a.filename}`}>
                     <X size={11} />
                   </button>
                 </span>
               ))}
-              {uploading > 0 && (
-                <span className="inline-flex h-7 items-center gap-1.5 px-2 text-[12px] text-fg-2">
-                  <Loader2 size={12} className="animate-spin" /> 上传 {uploading} 个文件…
+              {uploads.map((u) => (
+                <span key={u.id} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-2 pl-2 pr-2 text-[12px]">
+                  <Loader2 size={12} className="animate-spin text-fg-3" />
+                  <span className="max-w-[150px] truncate">{u.name}</span>
+                  <span className="text-fg-3">{u.size ? `${Math.round((Math.min(u.loaded, u.size) / u.size) * 100)}%` : ''}</span>
                 </span>
-              )}
+              ))}
+              <span className={`t-caption ml-auto flex h-7 flex-none items-center ${attachmentBytes > MAX_ATTACHMENT_TOTAL_SIZE ? 'text-danger' : 'text-fg-3'}`}>
+                {formatSize(attachmentBytes)} / {formatSize(MAX_ATTACHMENT_TOTAL_SIZE)}
+              </span>
             </div>
           )}
 
           <div className="hairline-t flex flex-none items-center gap-2 px-4 py-2.5">
-            <button className="btn btn-primary !px-4" onClick={() => send()} disabled={sending}>
+            <button className="btn btn-primary !px-4" onClick={() => send()} disabled={sending || uploads.length > 0} title={uploads.length ? '附件仍在上传中' : undefined}>
               {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} 发送
             </button>
-            <button className="icon-btn" title="定时发送" aria-label="定时发送" onClick={() => setScheduling(true)} disabled={sending}>
+            <button className="icon-btn" title="定时发送" aria-label="定时发送" onClick={() => setScheduling(true)} disabled={sending || uploads.length > 0}>
               <Clock size={15} />
             </button>
             <span className="t-caption hidden text-fg-3 sm:inline">⌘/Ctrl + Enter</span>
@@ -605,7 +690,7 @@ export default function Composer({ init }: { init: ComposeInit }) {
         </>
       )}
       <ScheduleModal open={scheduling} onClose={() => setScheduling(false)} onPick={(t) => (setScheduling(false), send(t))} />
-      <DrivePicker open={drivePicker} onClose={() => setDrivePicker(false)} onPick={(files) => touch(setAttachments)([...attachments, ...files.filter((f) => !attachments.some((a) => a.key === f.key))])} />
+      <DrivePicker open={drivePicker} onClose={() => setDrivePicker(false)} onPick={addAttachments} />
     </div>
   );
 }

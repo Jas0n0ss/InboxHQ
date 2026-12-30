@@ -375,12 +375,17 @@ async function parseRaw(raw: Uint8Array) {
     text: p.text || '',
     html: p.html || null,
     date: p.date ? Date.parse(p.date) || now() : now(),
-    attachments: (p.attachments || []).map((a) => ({
-      filename: safeFilename(a.filename || 'attachment'),
-      contentType: a.mimeType || 'application/octet-stream',
-      content: typeof a.content === 'string' ? new TextEncoder().encode(a.content) : new Uint8Array(a.content),
-      srcKey: null,
-    })),
+    attachments: (p.attachments || []).map((a) => {
+      const content = typeof a.content === 'string' ? new TextEncoder().encode(a.content) : new Uint8Array(a.content);
+      return {
+        filename: safeFilename(a.filename || 'attachment'),
+        contentType: a.mimeType || 'application/octet-stream',
+        content,
+        size: content.byteLength,
+        srcKey: null,
+        sourceKey: null,
+      };
+    }),
   };
 }
 
